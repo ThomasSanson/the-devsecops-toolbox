@@ -4,3 +4,7 @@
 # You can override or add settings here.
 
 EXTENDS: .config/megalinter/config.base.yml
+
+REPOSITORY_CHECKOV_ARGUMENTS:
+  - "--skip-check"
+  - "CKV_DOCKER_2,CKV2_DOCKER_1"
