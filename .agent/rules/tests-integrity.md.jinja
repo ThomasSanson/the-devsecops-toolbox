@@ -1,0 +1,95 @@
+{% raw %}---
+trigger: always_on
+description: Test integrity — never cheat; a visual-regression baseline must be REAL captured output (via task), prove its setup, and cover both halves
+---
+
+# Tests Integrity
+
+## ⛔ NO CHEATING
+
+- ❌ NEVER modify a test to hide a failure
+- ❌ NEVER modify code AND test simultaneously to bypass validation
+- ❌ NEVER delete or weaken existing tests
+- ❌ NEVER skip tests
+
+## ✅ CORRECT BEHAVIOR
+
+- ✅ If test fails → fix the **code**, not the test
+- ✅ If test is obsolete → discuss with team before removing
+- ✅ Include visual regression test for each UI feature
+
+## Visual Regression
+
+Every test that proves something observable MUST include visual regression
+(`assertVisualMatch` / `assertTextVisualMatch`) at tolerance **0**.
+
+### A baseline must be REAL output — never composed
+
+- ✅ Render the genuine artifact: run the REAL entrypoint (`task <thing>`, never the
+  underlying tool by hand) and capture its output **verbatim**; for files/diffs show the
+  real `cat` / `git diff`.
+- ❌ NEVER hand-compose a baseline — no prose, no reformatted summary, no cherry-picking
+  the "important" lines. If a user running the command would not see exactly that text,
+  it is wrong.
+- ✅ Mask ONLY truly volatile fields (durations, timestamps, per-run paths, the toolbox
+  version). Prove determinism by running the assertion strict **twice** — a fresh volatile
+  value each run, so the mask must absorb it.
+- ✅ Keep the real terminal colours (force them through the pipe; do not strip ANSI to grey).
+
+### Prove the SETUP, not just the result
+
+An image is worth a thousand words: show the precondition you established (the file you
+created, the `git diff` of what you changed) AND THEN the result. A test that only captures
+the final state cannot prove its own setup.
+
+**Count the baselines: a result-only scenario is a half-job.** Every scenario that
+screenshots a command's verdict MUST be preceded by a setup baseline (`$ cat <input-file>`,
+`$ git diff`) so a human reading the images understands the journey without guessing. Rule of
+thumb: a scenario with exactly one `assertTextVisualMatch` almost always forgot its setup.
+
+### A discriminating proof needs BOTH halves
+
+To prove "X is handled but Y is not", show BOTH — a positive case and a negative case (a
+symmetric pair). A lone "nothing happened" baseline is ambiguous (broken vs intentionally
+ignored). Keep the meaningful check programmatic (throw on violation); the visual is the
+proof, not the test.
+
+### Whole-journey scenarios — the storyboard is the reference pattern
+
+Any NEW journey scenario, and any REFACTOR of an existing one, MUST follow the
+storyboard pattern meticulously: ONE image assembled from real per-moment PNG frames
+tells the whole journey — a reviewer grasps it at a glance, which scattered per-step
+screenshots can never guarantee. The project's FIRST storyboard scenario and its single
+baseline become the local normative reference; every later journey follows them.
+
+- ✅ ONE storyboard image tells the whole journey: BEFORE (the state on the remote
+  system) → the acting (the live session, its ephemeral screens captured at their
+  instant — interactive menus never coexist with the result, so snapshot each moment
+  as it happens and stitch at the end) → AFTER (the remote proof) — numbered panels
+  joined by arrows.
+- ✅ REUSE the engine: implement the frame-capture + assembly helpers ONCE in the
+  project's test harness (under `project/tests/`) and reuse them for every journey —
+  never reinvent a capture mechanism per scenario.
+- ✅ Twin every visual fact with a programmatic assert of the same fact (working tree,
+  REST on the remote branch) so a regression fails loud even without eyes.
+- ❌ NEVER degrade a storyboard into scattered per-step baselines, and NEVER compose or
+  retouch panel content — every pixel inside a panel is a real capture taken at its
+  instant.
+
+### Mechanics
+
+1. Wait for stability (loader inactive; key element visible with `TIMEOUTS.STABLE`).
+2. Capture via a Page Object: `I.saveScreenshot()` + `I.assertVisualMatch()`.
+
+- ❌ Inline screenshot without a Page Object
+- ❌ `I.saveScreenshot()` without `I.assertVisualMatch()`
+- ❌ Hardcoded `I.wait(2)` (use `TIMEOUTS`)
+
+### When a visual test fails — the only honest fixes
+
+- Content differs → fix the **code** so the output is correct.
+- Rendering differs (font / DPI / sub-pixel) → fix the deterministic launch args; do NOT
+  raise tolerance, lower threshold, or skip the assertion.
+- Legitimate evolution (e.g. a version bump) → regenerate the baseline in the SAME
+  environment, and only after you understand exactly why it changed.
+{% endraw %}

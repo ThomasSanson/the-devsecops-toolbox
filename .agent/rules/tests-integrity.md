@@ -54,6 +54,26 @@ symmetric pair). A lone "nothing happened" baseline is ambiguous (broken vs inte
 ignored). Keep the meaningful check programmatic (throw on violation); the visual is the
 proof, not the test.
 
+### Whole-journey scenarios — the storyboard is the reference pattern
+
+The normative reference is the agent-mode scenario:
+`project/tests/e2e/features/gitlab/01-developer-journey/agent-mode.feature` and its single
+baseline `screenshots/base/gitlab/01-developer-journey/agent-mode-only-terminal.png`.
+Any NEW journey scenario, and any REFACTOR of an existing one, MUST follow it
+meticulously — full recipe in `project/tests/README.md` (§ Storyboard captures).
+
+- ✅ ONE storyboard image tells the whole journey: BEFORE (the state on GitLab) → the
+  acting (the live terminal, its ephemeral menus captured at their instant) → AFTER
+  (the remote proof back on GitLab) — numbered panels joined by arrows.
+- ✅ REUSE the engine: `captureTerminalFrame` / `capturePageFrame` /
+  `assertStoryboardVisualMatch` (`project/tests/e2e/support/terminal/capture.js`) and
+  `GitLabRepositoryPage.maskVolatile` — never reinvent a capture mechanism.
+- ✅ Twin every visual fact with a programmatic assert of the same fact (working tree,
+  REST on the remote branch) so a regression fails loud even without eyes.
+- ❌ NEVER degrade a storyboard into scattered per-step baselines, and NEVER compose or
+  retouch panel content — every pixel inside a panel is a real capture taken at its
+  instant.
+
 ### Mechanics
 
 1. Wait for stability (loader inactive; key element visible with `TIMEOUTS.STABLE`).
