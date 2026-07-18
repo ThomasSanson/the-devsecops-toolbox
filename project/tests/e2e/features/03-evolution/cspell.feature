@@ -31,4 +31,4 @@ Feature: A generated project owns its cspell vocabulary across toolbox updates
   # The live-terminal upgrade journey (a project from an EARLIER toolbox version
   # runs the real `task copier:update`, the dictionary splits and the project's
   # own word moves to its own file) now lives as a storyboard in
-  # features/04-evolution/update.feature (@e2e-toolbox-update-journey).
+  # features/03-evolution/update.feature (@toolbox-update).
