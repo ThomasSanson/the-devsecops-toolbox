@@ -28,14 +28,7 @@ Feature: A generated project owns its cspell vocabulary across toolbox updates
     When MegaLinter runs on the updated project
     Then cspell should recognise the project word and flag only the control, matching "template/cspell-project-word-survives"
 
-  # Shown in a real, coloured terminal under real conditions: a project generated
-  # from an EARLIER toolbox version (its own word crammed into the single-file
-  # config.json) receives the update Renovate triggers in the repo, the exact
-  # `task copier:update` command. That update splits the dictionary and relocates
-  # the project's word to its own config.project.json, while config.json becomes
-  # the framework image. One screenshot, real command, real conditions.
-  @e2e-template-cspell-upgrade-preserves-words
-  Scenario: a project's cspell words survive the toolbox update that splits the dictionary
-    Given a live terminal on a project from an earlier toolbox version with its word "Caddyfile"
-    When the developer runs the toolbox update in the terminal
-    Then the cspell update terminal should visually match "template/cspell-words-survive-update"
+  # The live-terminal upgrade journey (a project from an EARLIER toolbox version
+  # runs the real `task copier:update`, the dictionary splits and the project's
+  # own word moves to its own file) now lives as a storyboard in
+  # features/04-evolution/update.feature (@e2e-toolbox-update-journey).

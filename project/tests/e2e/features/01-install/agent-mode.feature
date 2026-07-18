@@ -1,9 +1,9 @@
 @e2e @e2e-journey @e2e-journey-agent-mode
-Feature: Developer journey — selective install (agent mode)
+Feature: Developer journey — installing only the AI agent files (agent mode)
   As a developer adopting the DevSecOps Toolbox
-  I want the installer to first ask whether to install everything, and to offer
-  a component checklist when I decline
-  So that I can pick only what I need — today, the AI agent guardrails
+  I want the installer to first ask whether to install everything, and to show
+  a checklist when I say no
+  So that I can pick only what I need — today, the AI agent files
   (.agent/, CLAUDE.md, AGENTS.md) — without the rest of the framework
 
   # The selection is driven by the premium gum/glow UI layer (the same layer as
@@ -24,13 +24,13 @@ Feature: Developer journey — selective install (agent mode)
   # container, REST on the remote branch) so a regression fails loud even
   # without eyes.
   @e2e-journey-agent-mode-only
-  Scenario: Declining the full framework installs only the AI agent guardrails
+  Scenario: Saying no to the full framework installs only the AI agent files
     Given a fresh GitLab project with only a README on its main branch
-    When the developer checks out the cloned project in the terminal
-    And the developer launches the installer and chooses to pick components
-    And the developer takes the agent component from the checklist
-    And the installer delivers only the AI agent guardrails
-    Then the working tree carries only the AI agent context files
-    When the developer pushes the guardrails to main
-    Then the guardrails are live on the project's main page
-    And the shipped .agent tree is browsable on GitLab main
+    When the developer opens the cloned project in the terminal
+    And the developer starts the installer and chooses to pick what to install
+    And the developer picks the AI agent option from the checklist
+    And the installer installs only the AI agent files
+    Then the project folder now holds only the AI agent files
+    When the developer pushes the AI agent files to main
+    Then the AI agent files are live on the project's main page
+    And the .agent folder can now be opened on GitLab
