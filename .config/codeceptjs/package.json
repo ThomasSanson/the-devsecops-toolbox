@@ -13,7 +13,7 @@
     "@digital-commons-official/codeceptjs-visual-helper": "3.1.8",
     "codeceptjs": "4.2.2",
     "js-yaml": "^4.3.2",
-    "playwright": "1.63.0",
+    "playwright": "1.66.1",
     "ts-node": "^10.9.2",
     "typescript": "^7.0.0"
   },
