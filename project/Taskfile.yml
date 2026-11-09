@@ -155,6 +155,17 @@ tasks:
         --test-reporter-destination=tmp/no-cheat-tests/results-large-import.xml
         project/tests/unit/no-cheat-large-import.test.js
 
+  project:test:glab:install:
+    desc: Verify the glab installer retries gitlab.com and prints the installed version without asking the repository remote
+    cmds:
+      - rm -rf tmp/glab-tests
+      - mkdir -p tmp/glab-tests
+      - >-
+        node --test --test-reporter=spec --test-reporter=junit
+        --test-reporter-destination=stdout
+        --test-reporter-destination=tmp/glab-tests/results-glab-install.xml
+        project/tests/unit/glab-install.test.js
+
   project:build:gitlab:
     desc: Build tests component (gitlab)
     cmds:

@@ -21,7 +21,9 @@ if command -v glab >/dev/null 2>&1; then
     log "Force update requested. Reinstalling glab..."
   else
     log "glab is already installed."
-    glab --version
+    # From /, since inside a repository glab asks the remote's GitLab first,
+    # and a throttled gitlab.com held the init for 15 minutes (issue #375).
+    (cd / && glab --version)
     exit 0
   fi
 fi
@@ -142,7 +144,7 @@ fi
 if command -v glab >/dev/null 2>&1; then
   log ""
   log "Installation complete!"
-  glab --version
+  (cd / && glab --version)
 else
   # Check if installed in ~/.local/bin but not in PATH
   if [ -x "${HOME}/.local/bin/glab" ]; then
@@ -151,7 +153,7 @@ else
     log "Add ~/.local/bin to your PATH to use glab globally:"
     # shellcheck disable=SC2016
     log '  export PATH="$HOME/.local/bin:$PATH"'
-    "${HOME}/.local/bin/glab" --version
+    (cd / && "${HOME}/.local/bin/glab" --version)
     exit 0
   else
     log "❌ Installation verification failed"

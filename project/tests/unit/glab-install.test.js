@@ -40,9 +40,9 @@ function narrowPath (dir) {
   return bin
 }
 
-function run (cmd, args, env) {
+function run (cmd, args, env, cwd) {
   return new Promise(resolve => {
-    const child = spawn(cmd, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(cmd, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     child.stdout.on('data', chunk => { out += chunk })
     child.stderr.on('data', chunk => { out += chunk })
@@ -91,6 +91,37 @@ test('@glab-install-retry the installer waits out two 429 answers from gitlab.co
     assert.ok(fs.existsSync(path.join(home, '.local/bin/glab')), `glab must land in ~/.local/bin:\n${out}`)
   } finally {
     server.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// Inside a repository, glab looks the project up on the remote's GitLab before
+// it prints anything, even its version. On a shared runner gitlab.com answers
+// 429, glab waits out Retry-After, and the init hung for 15 minutes (issue #375).
+test('@glab-install-version the installer prints the installed glab version without waiting on the repository remote', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'glab-version-'))
+  try {
+    const tools = narrowPath(dir)
+    const sleep = execFileSync('sh', ['-c', 'command -v sleep'], { encoding: 'utf8' }).trim()
+    // A glab that waits 30 s on the remote when run inside a repository.
+    fs.writeFileSync(path.join(tools, 'glab'), [
+      '#!/bin/sh',
+      'd=$PWD',
+      `while [ "$d" != / ]; do if [ -e "$d/.git" ]; then ${sleep} 30; break; fi; d=$(dirname "$d"); done`,
+      'echo "glab version 0.0.0-stand-in"',
+      ''
+    ].join('\n'), { mode: 0o755 })
+    const repo = path.join(dir, 'repo')
+    fs.mkdirSync(path.join(repo, '.git'), { recursive: true })
+
+    const started = Date.now()
+    const { code, out } = await run('sh', [path.join(REPO, '.config/glab/install.sh')], { HOME: dir, PATH: tools, GLAB_VERSION: '0.0.0' }, repo)
+    const seconds = (Date.now() - started) / 1000
+
+    assert.equal(code, 0, `The installer must succeed when glab is already installed:\n${out}`)
+    assert.match(out, /glab version 0\.0\.0-stand-in/, out)
+    assert.ok(seconds < 10, `The installer waited ${seconds} s on the repository remote to print glab's version:\n${out}`)
+  } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
