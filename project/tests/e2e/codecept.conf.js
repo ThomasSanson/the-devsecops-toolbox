@@ -78,6 +78,7 @@ exports.config = {
       './support/steps/storyboard-layout.js',
       './support/steps/init-baseline.js',
       './support/steps/first-run-help.js',
+      './support/steps/glab-busy-gitlab.js',
       './support/steps/release-toggle.js',
       './support/steps/retired-linters.js',
       './support/steps/osv-scope.js',
