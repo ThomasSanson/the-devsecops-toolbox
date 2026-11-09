@@ -24,6 +24,8 @@ Read the acts in order and you follow one developer from an empty project all th
   Replay: `task project:test:e2e -- --grep "@task-install-without-sudo"`
 - [**github-mirror**](01-install/github-mirror.md): On a network that cannot reach GitHub, the six toolbox installers that download from it all fail. Once .env.dist names a GitHub mirror, the same six install their tool from it.
   Replay: `task project:test:e2e -- --grep "@github-mirror"`
+- [**glab-version-busy-gitlab**](01-install/glab-version-busy-gitlab.md): In a project whose GitLab holds every request, glab gets no answer within 5 seconds. The glab installer still prints glab's version and ends with the exit code 0 well inside 15 seconds, without asking that GitLab anything.
+  Replay: `task project:test:e2e -- --grep "@glab-version-busy-gitlab"`
 - [**missing-docker**](01-install/missing-docker.md): On a machine without Docker, the installer says so before it sets up the project and names what to install, then goes on to the setup questions.
   Replay: `task project:test:e2e -- --grep "@missing-docker"`
 - [**5. first-run-help**](01-install/first-run-help.md): Every check stops and names the fix, and init finishes cleanly once GitLab is turned off.
