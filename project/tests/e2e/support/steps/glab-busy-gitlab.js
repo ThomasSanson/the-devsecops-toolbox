@@ -14,8 +14,8 @@ const { execFileSync, spawnSync } = require('child_process')
 const { stripAnsiEscapeSequences } = require('../helpers/docker')
 const { toolboxRepository } = require('../helpers/frameworkCopy')
 const { openLocalTerminal } = require('../helpers/localTerminal')
-const { terminalCard } = require('../terminal/capture')
-const { storyboardStep } = require('../../../../../.config/codeceptjs/storyboard')
+const { captureTerminalFrame, clearTerminal, terminalCard, terminalScreenText, waitForPromptReturn } = require('../terminal/capture')
+const { storyboardStep, addStoryboardFrame } = require('../../../../../.config/codeceptjs/storyboard')
 
 const { I } = inject()
 
@@ -25,10 +25,12 @@ const GLAB_CONFIG = '/tmp/e2e-glab-busy-gitlab-config'
 const TERMINAL_PORT = 7720
 const GITLAB = 'localhost:7721' // DevSkim: ignore DS162092 -- The test's own GitLab, inside the suite container.
 const REMOTE = `http://${GITLAB}/acme/widgets.git` // DevSkim: ignore DS137138 -- The test's own GitLab, never a deployed endpoint.
+const STALL_S = 5
 const BOUND_S = 15
-const INSTALL = `timeout ${BOUND_S} task glab:install`
-const STALLED_LINE = 'git remote -v; timeout 5 glab api version; echo "exit code $?"'
-const INSTALL_LINE = `${INSTALL}; echo "exit code $?"`
+// The cards show only what a developer types: the bound and the exit code are
+// the off-camera twin's to check.
+const VERSION_LINE = 'glab --version'
+const INSTALL_LINE = 'task glab:install'
 // glab's version and build commit move with every Renovate bump.
 const VERSION_MASK = [[/\d+\.\d+\.\d+/g, 'X.Y.Z'], [/\(([0-9a-f]{7,40})\)/g, '(<commit>)']]
 
@@ -93,16 +95,24 @@ storyboardStep(Given, 'a project whose GitLab holds every request, where glab ge
   gitlab = startStalledGitlab()
 
   closeTerminal = await openLocalTerminal(I, { cwd: ROOT, env: developerEnv(), port: TERMINAL_PORT })
-  const screen = await terminalCard(I, 'glab-busy-gitlab-stalled', STALLED_LINE)
-  expectOnScreen(screen, [`${REMOTE} (fetch)`, 'exit code 124'], 'stalled GitLab')
+  // The card is taken while glab still waits, then Ctrl+C gives the prompt back.
+  await clearTerminal(I)
+  I.type(VERSION_LINE)
+  I.pressKey('Enter')
+  await I.wait(STALL_S)
+  const screen = await terminalScreenText(I)
   if (!gitlab.asked.length) throw new Error(`Expected glab to ask the stalled GitLab:\n${screen}`)
+  if (/glab version|\d+\.\d+\.\d+/.test(screen)) throw new Error(`Expected glab to print nothing while it waits on the stalled GitLab:\n${screen}`)
+  await addStoryboardFrame(I, await captureTerminalFrame(I, 'glab-busy-gitlab-stalled', { fromMarker: VERSION_LINE }))
+  I.pressKey(['Control', 'c'])
+  await waitForPromptReturn(I, `Ctrl+C on ${VERSION_LINE}`, 10000)
 })
 
 storyboardStep(Then, "the glab installer prints glab's version within 15 seconds, without asking the stalled GitLab", async () => {
   // The twin first, off camera, in a terminal of its own: glab asks the remote
   // only when it runs in one.
   const before = gitlab.asked.length
-  const run = spawnSync('script', ['-qec', INSTALL, '/dev/null'], { cwd: ROOT, env: developerEnv(), encoding: 'utf8' })
+  const run = spawnSync('script', ['-qec', `timeout ${BOUND_S} ${INSTALL_LINE}`, '/dev/null'], { cwd: ROOT, env: developerEnv(), encoding: 'utf8' })
   const output = stripAnsiEscapeSequences(String(run.stdout))
   if (run.status === 124) throw new Error(`The glab installer was still waiting on the stalled GitLab after ${BOUND_S} s:\n${output}`)
   if (run.status !== 0) throw new Error(`Expected the glab installer to succeed, it exited ${run.status}:\n${output}`)
@@ -111,5 +121,5 @@ storyboardStep(Then, "the glab installer prints glab's version within 15 seconds
   if (asked.length) throw new Error(`Expected the installer to ask the stalled GitLab nothing, it asked:\n${asked.join('\n')}`)
 
   const screen = await terminalCard(I, 'glab-busy-gitlab-version', INSTALL_LINE, { mask: VERSION_MASK })
-  expectOnScreen(screen, ['glab is already installed.', 'exit code 0'], 'installer')
+  expectOnScreen(screen, ['glab is already installed.', 'glab installation complete.'], 'installer')
 })
