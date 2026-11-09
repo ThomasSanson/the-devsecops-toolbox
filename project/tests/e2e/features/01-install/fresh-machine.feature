@@ -92,10 +92,10 @@ Feature: Trusting the installer on a fresh machine
   # project. One terminal, two cards: the stalled GitLab, then the installer.
   @glab-version-busy-gitlab
   Scenario: On a GitLab that makes every client wait, the glab installer still prints glab's version at once
-    # Note: A copy of the toolbox whose remote is the company's GitLab, at localhost:7721, with glab already installed and signed in to it. Here that GitLab is the test's own, and it holds every request for a minute before it answers.
+    # Note: A copy of the toolbox whose remote is the company's GitLab, at localhost:7721, with glab already installed and signed in to it. Here that GitLab is the test's own, and it holds every request without ever answering.
     # Note: The developer asks it for its version through glab, with timeout 5. Nothing comes back, and timeout stops glab after 5 seconds with the exit code 124.
     # Copy: git remote -v; timeout 5 glab api version; echo "exit code $?"
-    Given a project whose GitLab holds every request for a minute, where glab gets no answer within 5 seconds
+    Given a project whose GitLab holds every request, where glab gets no answer within 5 seconds
     # Note: The developer runs the glab installer, with timeout 15. It finds glab already there and prints its version, glab X.Y.Z, then ends with the exit code 0, well inside the 15 seconds. The stalled GitLab received no request from it.
     # Note: Before issue #375, the installer read the version from inside the project. glab asked the stalled GitLab first, and timeout stopped it after 15 seconds with the exit code 124. Versions and glab's build commit show as X.Y.Z and <commit>.
     # Copy: timeout 15 task glab:install; echo "exit code $?"

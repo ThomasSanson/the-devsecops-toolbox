@@ -23,10 +23,8 @@ const { I } = inject()
 const ROOT = '/tmp/e2e-glab-busy-gitlab'
 const GLAB_CONFIG = '/tmp/e2e-glab-busy-gitlab-config'
 const TERMINAL_PORT = 7720
-const GITLAB = 'localhost:7721'
-const REMOTE = `http://${GITLAB}/acme/widgets.git`
-// Longer than both bounds below: glab inside the project waits it out.
-const HOLD_MS = 60000
+const GITLAB = 'localhost:7721' // DevSkim: ignore DS162092 -- The test's own GitLab, inside the suite container.
+const REMOTE = `http://${GITLAB}/acme/widgets.git` // DevSkim: ignore DS137138 -- The test's own GitLab, never a deployed endpoint.
 const BOUND_S = 15
 const INSTALL = `timeout ${BOUND_S} task glab:install`
 const STALLED_LINE = 'git remote -v; timeout 5 glab api version; echo "exit code $?"'
@@ -49,22 +47,12 @@ After((test) => {
   fs.rmSync(GLAB_CONFIG, { recursive: true, force: true })
 })
 
-// A GitLab that holds every request for a minute, and records what it was asked.
+// A GitLab that never answers, and records what it was asked.
 function startStalledGitlab () {
   const asked = []
-  const timers = new Set()
-  const server = http.createServer((req, res) => {
-    asked.push(req.url)
-    const timer = setTimeout(() => {
-      timers.delete(timer)
-      res.statusCode = 503
-      res.end()
-    }, HOLD_MS)
-    timers.add(timer)
-  })
+  const server = http.createServer((req) => { asked.push(req.url) })
   server.listen(Number(GITLAB.split(':')[1]))
   const stop = () => {
-    for (const timer of timers) clearTimeout(timer)
     server.closeAllConnections()
     server.close()
   }
@@ -86,7 +74,7 @@ function expectOnScreen (screen, said, card) {
   }
 }
 
-storyboardStep(Given, 'a project whose GitLab holds every request for a minute, where glab gets no answer within 5 seconds', async () => {
+storyboardStep(Given, 'a project whose GitLab holds every request, where glab gets no answer within 5 seconds', async () => {
   fs.rmSync(ROOT, { recursive: true, force: true })
   fs.mkdirSync(ROOT)
   toolboxRepository(ROOT)
