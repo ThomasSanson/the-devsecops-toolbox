@@ -1,15 +1,15 @@
 # A release that fails leaves nothing broken behind
 
-**Scenario:** a crashed release leaves the main branch locked, pushes no tag on its own, and its relaunch publishes the version commit with its tag without leaving its push token behind
+**Scenario:** a crashed release leaves the main branch locked, pushes no tag on its own, and its relaunch publishes the version commit with its tag without leaving its push token behind, and a pipeline with no new version publishes nothing
 
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 9 steps · 9 frames
+> 12 steps · 12 frames
 
 **On this page**
 
-[Result](#storyboard-result) · [The push window always closes](#storyboard-chapter-1) · [A release that cannot publish its image pushes nothing](#storyboard-chapter-2) · [A rejected push publishes nothing](#storyboard-chapter-3) · [The relaunched release pushes its version commit and its tag together](#storyboard-chapter-4) · [The push token is not left behind](#storyboard-chapter-5) · [Replay and source](#storyboard-replay)
+[Result](#storyboard-result) · [The push window always closes](#storyboard-chapter-1) · [A release that cannot publish its image pushes nothing](#storyboard-chapter-2) · [A rejected push publishes nothing](#storyboard-chapter-3) · [The relaunched release pushes its version commit and its tag together](#storyboard-chapter-4) · [The push token is not left behind](#storyboard-chapter-5) · [A pipeline with no new version publishes nothing](#storyboard-chapter-6) · [Replay and source](#storyboard-replay)
 
 <a name="storyboard-chapter-1"></a>
 
@@ -252,6 +252,99 @@ http://gitlab/<lambda-user>/<project>/-/tags
 
 The same release job page, read from "$ git remote get-url origin", a line this test project adds to its release job right after task release. It prints the address the job's copy of the project uses to reach GitLab.
 The address is the one GitLab's runner cloned the project with: "gitlab-ci-token", the job's own token, which GitLab hides as \[MASKED\] and which stops working when the job ends. The release's push token is not in it, so it does not stay behind in the project's git settings once the release is done.
+
+<details>
+<summary>Command</summary>
+
+```shell
+http://gitlab/<lambda-user>/<project>/-/jobs/<id>
+```
+
+</details>
+
+</td>
+<td width="50%" valign="top">
+
+
+
+</td>
+</tr>
+</table>
+
+<a name="storyboard-chapter-6"></a>
+
+## A pipeline with no new version publishes nothing
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**10. When a scheduled pipeline runs on the main branch with nothing new since 0.2.0, so the release job cuts no version and does not run the project's release step**
+
+</th>
+<th width="50%">
+
+**11. And a pipeline started by hand on the main branch does not run the project's release step either**
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![When a scheduled pipeline runs on the main branch with nothing new since 0.2.0, so the release job cuts no version and does not run the project's release step](../../screenshots/base/02-daily-work/release-window/scheduled-publishes-nothing.webp)](../../screenshots/base/02-daily-work/release-window/scheduled-publishes-nothing.webp)
+
+The main branch still ends on the version commit of 0.2.0, "build: bump version 0.1.0 → 0.2.0" in the Commit box, and nothing has landed since. A pipeline schedule, the nightly kind that runs Renovate, starts a pipeline on it anyway: the side panel reads "Source" and "Schedule". This is its release job, from the same line as the relaunched release above.
+The version step ends on its usual "Release version cut locally", but the version did not move, and the release job says so: "No new version on main: VERSION is still 0.2.0, so project:release does not run and publishes nothing." No "Starting project release phase" follows, so the image published as 0.2.0 is not built and pushed again under the same name. The push has nothing to send either: Git answers "Everything up-to-date".
+
+<details>
+<summary>Command</summary>
+
+```shell
+http://gitlab/<lambda-user>/<project>/-/jobs/<id>
+```
+
+</details>
+
+</td>
+<td width="50%" valign="top">
+
+[![And a pipeline started by hand on the main branch does not run the project's release step either](../../screenshots/base/02-daily-work/release-window/by-hand-publishes-nothing.webp)](../../screenshots/base/02-daily-work/release-window/by-hand-publishes-nothing.webp)
+
+The same page, for a pipeline started by hand with the "Run pipeline" button: the side panel reads "Source" and "Web". The release job decides from the version, not from what started the pipeline, so the same line comes back and the project's release step does not run.
+
+<details>
+<summary>Command</summary>
+
+```shell
+http://gitlab/<lambda-user>/<project>/-/jobs/<id>
+```
+
+</details>
+
+</td>
+</tr>
+</table>
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**12. Then a merge request pipeline still runs the project's release step, as a dry run that publishes nothing**
+
+</th>
+<th width="50%">
+
+
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![Then a merge request pipeline still runs the project's release step, as a dry run that publishes nothing](../../screenshots/base/02-daily-work/release-window/merge-request-dry-run.webp)](../../screenshots/base/02-daily-work/release-window/merge-request-dry-run.webp)
+
+A merge request pipeline runs the release job too: this one is for merge request !1, "feat: greet the reader", and the side panel reads "Source" and "Merge Request". Nothing is pushed from a merge request, so the release only rehearses its steps: a dry run.
+"Starting project release phase" is there, and the test project's step answers "Building the image without publishing it: a dry run, off the main branch.". The push is skipped, "Skip: no remote push performed", so a project proves here that its package still builds, before anything is released.
 
 <details>
 <summary>Command</summary>

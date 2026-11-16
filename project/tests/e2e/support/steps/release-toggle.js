@@ -37,6 +37,14 @@
  * `git remote get-url origin` right after `task release`, and the story proves
  * that address is still the runner's own, without the push token.
  *
+ * Chapter 6 — a pipeline with no new version publishes nothing (issue #378).
+ * Every pipeline on the main branch runs the release job, and the release ran
+ * `:project:release` even when commitizen had nothing to bump, so a project
+ * built and pushed the image of a version that already existed, under the same
+ * name. A scheduled pipeline and one started by hand run on the version commit
+ * of 0.2.0, and the story proves neither runs the project's release step. A
+ * merge request pipeline still runs it, as a dry run.
+ *
  * Both crashes are deterministic, not timing races. Chapter 1 points the
  * release's git server host at a name that does not resolve, so the push fails
  * while the door open and the re-lock (which go through the API URL) both still
@@ -71,6 +79,8 @@ const {
   updateProjectVariable,
   updateProjectSettings,
   putRepositoryFile,
+  createRepositoryBranch,
+  createMergeRequestWhenBranchExists,
   listProjectBranches,
   listProjectTags,
   listProjectPipelines,
@@ -197,7 +207,14 @@ const RELEASE_PHASE_DONE = '      - cmd: echo "✅ Project Release phase complet
 // stdout like the project:release echoes around them, and the failure, written
 // by its own process the way a failed docker push would, goes to stderr like
 // go-task's "task: Failed to run task" right after it.
+// Off the main branch (chapter 6's merge request, where GitLab leaves
+// CI_COMMIT_BRANCH empty) the step builds without pushing, as a real project's
+// does: nothing is ever published from a merge request.
 const PUBLISH_STEP = `      - cmd: |
+          if [ "\${CI_COMMIT_BRANCH:-}" != "\${CI_DEFAULT_BRANCH:-main}" ]; then
+            echo "Building the image without publishing it: a dry run, off the main branch."
+            exit 0
+          fi
           echo "Publishing the image for version $(cat VERSION)..."
           if [ "\${${PUBLISH_FAILS_VAR}:-false}" = "true" ]; then
             sh -c 'echo "ERROR: the image could not be published" >&2'
@@ -343,6 +360,11 @@ async function waitReleaseJobTerminal (I, projectName, pid, rootHeaders, runner)
     if (line !== last) { console.log(`release-crash: ${line}`); last = line }
     if (release && ['failed', 'success', 'canceled', 'skipped'].includes(release.status)) {
       const plan = jobs.find(job => job.name === 'plan')
+      // A merge request's release job does not wait for plan, and may end first.
+      if (plan && !['failed', 'success', 'canceled', 'skipped'].includes(plan.status)) {
+        await I.wait(3)
+        continue
+      }
       if (!plan || plan.status !== 'success') throw new Error('The release fixture prerequisite must finish successfully')
       if (release.status !== 'failed') dumpFailedTraces(projectName, jobs, rootHeaders, runner && runner.svc)
       return release
@@ -387,19 +409,90 @@ async function holdRunner (paused, headers) {
   if (res.status >= 400) throw new Error(`Failed to ${paused ? 'pause' : 'resume'} the runner (status ${res.status}): ${JSON.stringify(res.data)}`)
 }
 
-// Run one release pipeline on the main branch to its end. The release job must
-// end on `status` (`why` says how, for the error). `whileQueued` runs while the
-// pipeline waits for a held runner, its other jobs are then cancelled, and only
-// then may the runner start. Then the pipeline is settled: the job card shows
-// the pipeline's own status beside the log, so its still-running siblings are
-// cancelled and it stops on a fixed status. Returns the release job id and its
-// trace (printed when the job did not end as expected: the runner truncates a
-// long error, and the whole log is what says where the release stopped).
-async function runRelease (rootHeaders, why, { status = 'failed', whileQueued = null } = {}) {
-  if (whileQueued) await holdRunner(true, rootHeaders)
+// Poll `read` until it answers, for at most a minute: GitLab creates some
+// pipelines from a background worker, a beat after the call that asks for one.
+async function eventually (read, failure) {
+  const deadline = Date.now() + 60000
+  while (Date.now() < deadline) {
+    const value = await read()
+    if (value) return value
+    await sleep(2000)
+  }
+  throw new Error(failure)
+}
+
+// Chapters 1 to 4 start their release pipeline on the main branch with a call
+// to GitLab's API. Each of these returns the id of the pipeline it started.
+async function startByApi () {
   const trigger = await triggerProjectPipeline(PROJECT_NAME, 'main', lambdaHeaders)
   if (trigger.status >= 400) throw new Error(`Failed to trigger a release pipeline on main (status ${trigger.status}): ${JSON.stringify(trigger.data)}`)
-  const pid = trigger.data.id
+  return trigger.data.id
+}
+
+// A pipeline schedule on the main branch, played once: GitLab records its
+// pipeline as a scheduled one, like the nightly Renovate pipeline of issue
+// #378. The schedule stays inactive, so it never starts a pipeline of its own.
+async function startScheduledPipeline () {
+  const schedules = `${BASE_URL}/api/v4/projects/${encodedProjectPath(PROJECT_NAME)}/pipeline_schedules`
+  const created = await freshPost(schedules, {
+    description: 'Nightly', ref: 'main', cron: '0 4 * * *', cron_timezone: 'UTC', active: false
+  }, lambdaHeaders)
+  if (created.status >= 400) throw new Error(`Failed to create a pipeline schedule (status ${created.status}): ${JSON.stringify(created.data)}`)
+  const played = await freshPost(`${schedules}/${created.data.id}/play`, {}, lambdaHeaders)
+  if (played.status >= 400) throw new Error(`Failed to play the pipeline schedule (status ${played.status}): ${JSON.stringify(played.data)}`)
+  return eventually(async () => {
+    const schedule = (await freshGet(`${schedules}/${created.data.id}`, lambdaHeaders)).data
+    return schedule && schedule.last_pipeline && schedule.last_pipeline.id
+  }, 'Playing the pipeline schedule started no pipeline within a minute')
+}
+
+// The "Run pipeline" button, through the GraphQL mutation that button sends:
+// GitLab records that pipeline as started by hand (source "web"), which it
+// does not for a call to the REST API.
+async function startPipelineByHand () {
+  const res = await freshPost(`${BASE_URL}/api/graphql`, {
+    operationName: 'internalPipelineCreate',
+    query: 'mutation internalPipelineCreate($input: PipelineCreateInput!) { pipelineCreate(input: $input) { pipeline { id } errors } }',
+    variables: { input: { projectPath: projectPath(PROJECT_NAME), ref: 'main' } }
+  }, lambdaHeaders)
+  const created = res.data && res.data.data && res.data.data.pipelineCreate
+  if (res.status >= 400 || !created || created.errors.length || !created.pipeline) {
+    throw new Error(`Failed to start a pipeline by hand (status ${res.status}): ${JSON.stringify(res.data)}`)
+  }
+  return created.pipeline.id.split('/').pop()
+}
+
+// A merge request that adds a feature. Its branch starts no pipeline of its
+// own (the workflow rules run branches only through their merge request), and
+// opening the merge request starts one.
+const MR_BRANCH = 'greet-the-reader'
+const MR_TITLE = 'feat: greet the reader'
+async function startMergeRequestPipeline () {
+  const branch = await createRepositoryBranch(PROJECT_NAME, MR_BRANCH, 'main', lambdaHeaders)
+  if (branch.status >= 400) throw new Error(`Failed to create the branch ${MR_BRANCH} (status ${branch.status}): ${JSON.stringify(branch.data)}`)
+  await putRepositoryFile(PROJECT_NAME, 'GREETING.md', 'Welcome to the project.\n', lambdaHeaders, { branch: MR_BRANCH, message: MR_TITLE })
+  const mr = await createMergeRequestWhenBranchExists(PROJECT_NAME, { source_branch: MR_BRANCH, target_branch: 'main', title: MR_TITLE }, lambdaHeaders)
+  if (mr.status >= 400) throw new Error(`Failed to open the merge request (status ${mr.status}): ${JSON.stringify(mr.data)}`)
+  return eventually(async () => {
+    const pipelines = (await freshGet(`${BASE_URL}/api/v4/projects/${encodedProjectPath(PROJECT_NAME)}/merge_requests/${mr.data.iid}/pipelines`, lambdaHeaders)).data
+    return pipelines && pipelines[0] && pipelines[0].id
+  }, 'Opening the merge request started no pipeline within a minute')
+}
+
+// Run one release pipeline to its end, on the main branch unless `ref` says
+// otherwise (null: a merge request's ref, checked by its source instead).
+// `start` starts it and returns its id. The release job must end on `status`
+// (`why` says how, for the error). `whileQueued` runs while the pipeline waits
+// for a held runner, its other jobs are then cancelled, and only then may the
+// runner start. Then the pipeline is settled: the job card shows the
+// pipeline's own status beside the log, so its still-running siblings are
+// cancelled and it stops on a fixed status. Returns the release job id, its
+// trace (printed when the job did not end as expected: the runner truncates a
+// long error, and the whole log is what says where the release stopped) and
+// what started the pipeline.
+async function runRelease (rootHeaders, why, { status = 'failed', whileQueued = null, start = startByApi, ref = 'main' } = {}) {
+  if (whileQueued) await holdRunner(true, rootHeaders)
+  const pid = await start()
   if (whileQueued) {
     await whileQueued()
     await cancelSiblingJobs(PROJECT_NAME, (await listPipelineJobs(PROJECT_NAME, pid, rootHeaders)).data || [])
@@ -414,9 +507,9 @@ async function runRelease (rootHeaders, why, { status = 'failed', whileQueued = 
   await cancelPipeline(PROJECT_NAME, pid, lambdaHeaders)
   await waitPipelineTerminal(I, PROJECT_NAME, pid, rootHeaders)
   // Twin of the side panel's "for main": the release ran on the main branch.
-  const ref = (await getPipeline(PROJECT_NAME, pid, rootHeaders)).data.ref
-  if (ref !== 'main') throw new Error(`Expected the release pipeline to run on main, got ${ref}`)
-  return { jobId: release.id, trace }
+  const pipeline = (await getPipeline(PROJECT_NAME, pid, rootHeaders)).data
+  if (ref && pipeline.ref !== ref) throw new Error(`Expected the release pipeline to run on ${ref}, got ${pipeline.ref}`)
+  return { jobId: release.id, trace, source: pipeline.source }
 }
 
 // The release job's page, its log from RELEASE_CUT down to the end of the job.
@@ -776,4 +869,66 @@ storyboardStep(Then, "the release job's copy of the project still points at GitL
     from: `$ ${REMOTE_CHECK}`,
     fold: ['Saving cache']
   })
+})
+
+// ============================================
+// Chapter 6 — a pipeline with no new version publishes nothing
+// ============================================
+
+// The line the release job prints when it cut no version on the main branch.
+const NO_NEW_VERSION = 'No new version on main: VERSION is still 0.2.0, so project:release does not run and publishes nothing.'
+
+// A release on the main branch with nothing new since 0.2.0: started by
+// `start`, which GitLab must record as `source`. The project's release step
+// must not run, so nothing is published again as 0.2.0, and the release must
+// say why. Returns the release job id.
+async function releaseWithNothingNew (start, source) {
+  const rootHeaders = await getRootHeaders()
+  const run = await runRelease(rootHeaders, 'with nothing new to release', { status: 'success', start })
+  // Twin of the side panel's "Source".
+  if (run.source !== source) throw new Error(`Expected a pipeline GitLab records as "${source}", got "${run.source}"`)
+  if (run.trace.includes('Starting project release phase') || run.trace.includes('Publishing the image')) {
+    throw new Error(`The release job ran the project's release step although it cut no version, trace:\n${run.trace}`)
+  }
+  if (!run.trace.includes(NO_NEW_VERSION)) {
+    throw new Error(`Expected the release job to say "${NO_NEW_VERSION}", trace:\n${run.trace}`)
+  }
+  // Twin of "cuts no version": still one tag, 0.2.0, on the tip of the main
+  // branch, which is still its version commit.
+  const tags = (await listProjectTags(PROJECT_NAME, rootHeaders)).data || []
+  const tip = await mainTip(rootHeaders)
+  if (tags.map(t => t.name).join(',') !== '0.2.0' || tags[0].commit.id !== tip.id) {
+    throw new Error(`Expected the tag 0.2.0 alone, on the tip of the main branch ${tip.id}, got: ${JSON.stringify(tags.map(t => [t.name, t.commit.id]))}`)
+  }
+  return run.jobId
+}
+
+storyboardStep(When, "a scheduled pipeline runs on the main branch with nothing new since 0.2.0, so the release job cuts no version and does not run the project's release step", async () => {
+  const jobId = await releaseWithNothingNew(startScheduledPipeline, 'schedule')
+  await releaseJobCard('scheduled-publishes-nothing', jobId, { fold: ['Saving cache'] })
+})
+
+storyboardStep(When, "a pipeline started by hand on the main branch does not run the project's release step either", async () => {
+  const jobId = await releaseWithNothingNew(startPipelineByHand, 'web')
+  await releaseJobCard('by-hand-publishes-nothing', jobId, { fold: ['Saving cache'] })
+})
+
+storyboardStep(Then, "a merge request pipeline still runs the project's release step, as a dry run that publishes nothing", async () => {
+  const rootHeaders = await getRootHeaders()
+  const { jobId, trace, source } = await runRelease(rootHeaders, 'as a dry run', {
+    status: 'success', start: startMergeRequestPipeline, ref: null
+  })
+  if (source !== 'merge_request_event') throw new Error(`Expected a merge request pipeline, got "${source}"`)
+  // Twins, in the order the card reads: the project's release step ran, as a
+  // rehearsal that publishes nothing, and the release pushed nothing.
+  for (const line of ['Starting project release phase', 'Building the image without publishing it: a dry run', 'Skip: no remote push performed']) {
+    if (!trace.includes(line)) throw new Error(`Expected "${line}" in the merge request's release log, trace:\n${trace}`)
+  }
+  if (trace.includes('Publishing the image') || trace.includes('[new tag]')) {
+    throw new Error(`The merge request's release published something, trace:\n${trace}`)
+  }
+  const names = ((await listProjectTags(PROJECT_NAME, rootHeaders)).data || []).map(t => t.name)
+  if (names.join(',') !== '0.2.0') throw new Error(`Expected the tag 0.2.0 alone after the merge request's release, got: ${names.join(', ')}`)
+
+  await releaseJobCard('merge-request-dry-run', jobId, { fold: ['Saving cache'] })
 })
