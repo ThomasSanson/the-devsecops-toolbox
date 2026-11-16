@@ -435,6 +435,11 @@ pyrightconfig.json
 .history
 .ionide
 
+### JetBrains ###
+# The project settings of IntelliJ IDEA, PyCharm, WebStorm and the other
+# JetBrains IDEs: each developer's own, never shared.
+.idea/
+
 ### Claude Code ###
 .claude/*
 # One link per skill into .agents/skills, for the AI tools that read skills from .claude/skills only.
