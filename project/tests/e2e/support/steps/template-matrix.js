@@ -429,10 +429,13 @@ storyboardStep(Then, 'turning off project mode deletes the project directory and
   assertLeftOut('no-project', ['project'])
   if (matrixFile('Taskfile.yml').includes('project/Taskfile.yml')) throw new Error('Expected the root Taskfile to drop its project include')
   // Twin: each phase Taskfile only loses its calls into the project tasks,
-  // plus the test phase's coverage defaults, which follow project mode.
+  // plus the test phase's coverage defaults, which follow project mode. A
+  // call's own `if:`, on the line right after it, goes with the call.
   for (const d of compare.diffs.filter(d => /^\.config\/devsecops\/Taskfile\.\w+\.yml$/.test(d.new_path))) {
-    const changed = d.diff.split('\n').filter(l => /^[-+]/.test(l))
-    const calls = changed.filter(l => /^-\s*- task: :project:/.test(l))
+    const lines = d.diff.split('\n')
+    const changed = lines.filter(l => /^[-+]/.test(l))
+    const isCall = l => /^-\s*- task: :project:/.test(l ?? '')
+    const calls = lines.filter((l, i) => isCall(l) || (/^-\s+if: /.test(l) && isCall(lines[i - 1])))
     if (!calls.length || changed.some(l => !calls.includes(l) && !/TASK_DEVSECOPS_TEST_BUILD_COVERAGE_/.test(l))) {
       throw new Error(`Expected ${d.new_path} to only drop its calls into the project tasks:\n${d.diff}`)
     }
