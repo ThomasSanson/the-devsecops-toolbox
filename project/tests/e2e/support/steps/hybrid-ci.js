@@ -602,9 +602,10 @@ storyboardStep(Then, 'the Docker runner builds and tests the web application', a
     height: 1000,
     fold: RUNNER_SECTIONS,
     // BuildKit's progress lines change from one run to the next (a step's
-    // time, a second 'writing image' line): the log starts where Compose says
-    // the image is built.
-    from: 'Image project-web Built',
+    // time, a second 'writing image' line), and so do Compose's (its network
+    // lines come once or twice): the log starts where Compose says the web
+    // application is healthy.
+    from: 'Container project-web-1 Healthy',
     masks: [[/\b\d+(?:\.\d+)?s\b/g, '<duration>']],
     focus: verdict
   })
