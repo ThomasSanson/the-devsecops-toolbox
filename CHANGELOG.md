@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.0.12 (2026-11-30)
+
+### Fix
+
+- **glab**: print glab's version from / so the init never waits on gitlab.com
+
 ## 26.0.11 (2026-11-26)
 
 ### Fix
