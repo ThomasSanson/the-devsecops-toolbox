@@ -35,12 +35,12 @@ if [ "$(id -u)" -ne 0 ]; then
   if ! command -v sudo >/dev/null 2>&1 || ! sudo -n true 2>/dev/null; then
     log "sudo unavailable or blocked. Installing docker CLI via user-space tarball..."
     case "$(uname -m)" in
-      x86_64 | amd64) DOCKER_ARCH=x86_64 ;;
-      aarch64 | arm64) DOCKER_ARCH=aarch64 ;;
-      *)
-        log "Error: no Docker CLI archive for $(uname -m). Install Docker with your package manager."
-        exit 1
-        ;;
+    x86_64 | amd64) DOCKER_ARCH=x86_64 ;;
+    aarch64 | arm64) DOCKER_ARCH=aarch64 ;;
+    *)
+      log "Error: no Docker CLI archive for $(uname -m). Install Docker with your package manager."
+      exit 1
+      ;;
     esac
     mkdir -p ~/.local/bin
     if curl -fsSL "https://download.docker.com/linux/static/stable/${DOCKER_ARCH}/docker-26.0.0.tgz" | tar -xz -C ~/.local/bin --strip-components=1 docker/docker; then
