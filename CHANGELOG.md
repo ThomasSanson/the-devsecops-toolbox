@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.0.13 (2026-12-01)
+
+### Fix
+
+- **deps**: update dependency glob to v15
+
 ## 26.0.12 (2026-11-30)
 
 ### Fix
