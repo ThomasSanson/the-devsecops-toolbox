@@ -26,6 +26,8 @@ Read the acts in order and you follow one developer from an empty project all th
   Replay: `task project:test:e2e -- --grep "@github-mirror"`
 - [**glab-version-busy-gitlab**](01-install/glab-version-busy-gitlab.md): In a project whose GitLab holds every request, glab gets no answer within 5 seconds. The glab installer still prints glab's version and ends with the exit code 0 well inside 15 seconds, without asking that GitLab anything.
   Replay: `task project:test:e2e -- --grep "@glab-version-busy-gitlab"`
+- [**macos-tools**](01-install/macos-tools.md): On a machine that answers Darwin and has neither flock nor GNU timeout, the Docker installer removes the Linux docker it cannot run and names what to install instead, two Node installers started at once both finish, and the agent runner stops a task at its time limit with the exit code 124.
+  Replay: `task project:test:e2e -- --grep "@macos-tools"`
 - [**missing-docker**](01-install/missing-docker.md): On a machine without Docker, the installer says so before it sets up the project and names what to install, then goes on to the setup questions.
   Replay: `task project:test:e2e -- --grep "@missing-docker"`
 - [**5. first-run-help**](01-install/first-run-help.md): Every check stops and names the fix, and init finishes cleanly once GitLab is turned off.

@@ -116,7 +116,8 @@ exports.config = {
       './support/steps/deploy-only-release.js',
       './support/steps/copier-answers.js',
       './support/steps/megalinter-base-render.js',
-      './support/steps/glab-busy-gitlab.js'
+      './support/steps/glab-busy-gitlab.js',
+      './support/steps/macos-tools.js'
     ]
   },
   plugins: {
