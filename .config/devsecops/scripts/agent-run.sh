@@ -57,10 +57,56 @@ mkdir -p "${RUN}"
 ln -sfn "${RUN##*/}" tmp/agent-runs/latest
 write_status running ""
 
+# Runs the command under the time limit, the way GNU timeout does: TERM to
+# the command's whole process group at the limit, KILL 10 seconds later, and
+# 124 (137 after KILL) when the limit stopped it. macOS has no GNU timeout:
+# gtimeout comes with Homebrew's coreutils, and without it the runner keeps
+# the time itself.
+run_with_limit() {
+  local limiter pid watchdog code stopped
+  for limiter in timeout gtimeout; do
+    if command -v "${limiter}" >/dev/null 2>&1; then
+      "${limiter}" --kill-after=10 "${TIMEOUT}" "$@"
+      return $?
+    fi
+  done
+
+  # Job control gives the command a process group of its own, so the stop
+  # also reaches what the command started.
+  set -m
+  "$@" &
+  pid=$!
+  set +m
+  (
+    waited=0
+    while kill -0 "${pid}" 2>/dev/null && [ "${waited}" -lt "${TIMEOUT}" ]; do
+      sleep 1
+      waited=$((waited + 1))
+    done
+    kill -0 "${pid}" 2>/dev/null || exit 0
+    kill -TERM -- "-${pid}" 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      kill -0 "${pid}" 2>/dev/null || exit 124
+      sleep 1
+    done
+    kill -KILL -- "-${pid}" 2>/dev/null
+    exit 137
+  ) &
+  watchdog=$!
+  wait "${pid}"
+  code=$?
+  wait "${watchdog}"
+  stopped=$?
+  if [ "${stopped}" -eq 124 ] || [ "${stopped}" -eq 137 ]; then
+    return "${stopped}"
+  fi
+  return "${code}"
+}
+
 # No terminal to read from: a task that asks a question fails at once instead
 # of waiting for the time limit.
 SECONDS=0
-timeout --kill-after=10 "${TIMEOUT}" task -x "$@" </dev/null >"${LOG}" 2>&1
+run_with_limit task -x "$@" </dev/null >"${LOG}" 2>&1
 code=$?
 
 # timeout answers 124, or 137 when the task ignored TERM and had to be killed.

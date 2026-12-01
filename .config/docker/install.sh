@@ -5,8 +5,26 @@ set -eu
 
 log() { printf "%s\n" "$*"; }
 
+# An earlier run could leave the Linux x86-64 docker in ~/.local/bin on a
+# machine that cannot run it (a Mac). It answered nothing and hid any Docker
+# installed later: remove it.
+USER_DOCKER="$HOME/.local/bin/docker"
+if [ -f "$USER_DOCKER" ] && [ ! -L "$USER_DOCKER" ] && ! "$USER_DOCKER" --version >/dev/null 2>&1; then
+  log "Removing $USER_DOCKER: it cannot run on this machine."
+  rm -f "$USER_DOCKER"
+fi
+
 if command -v docker >/dev/null 2>&1; then
   log "docker already installed: $(docker --version)"
+  exit 0
+fi
+
+# Docker's Linux packages and archives do not run on macOS, and its Docker
+# needs an application that runs the containers. Say which, and let the setup
+# go on: only the tasks that start containers need it.
+if [ "$(uname -s)" = "Darwin" ]; then
+  log "docker not found. On macOS, install Docker Desktop, OrbStack or Colima to run the tasks that use containers:"
+  log "  https://docs.docker.com/desktop/setup/install/mac-install/"
   exit 0
 fi
 
@@ -16,8 +34,16 @@ log "docker not found. Installing..."
 if [ "$(id -u)" -ne 0 ]; then
   if ! command -v sudo >/dev/null 2>&1 || ! sudo -n true 2>/dev/null; then
     log "sudo unavailable or blocked. Installing docker CLI via user-space tarball..."
+    case "$(uname -m)" in
+      x86_64 | amd64) DOCKER_ARCH=x86_64 ;;
+      aarch64 | arm64) DOCKER_ARCH=aarch64 ;;
+      *)
+        log "Error: no Docker CLI archive for $(uname -m). Install Docker with your package manager."
+        exit 1
+        ;;
+    esac
     mkdir -p ~/.local/bin
-    if curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-26.0.0.tgz | tar -xz -C ~/.local/bin --strip-components=1 docker/docker; then
+    if curl -fsSL "https://download.docker.com/linux/static/stable/${DOCKER_ARCH}/docker-26.0.0.tgz" | tar -xz -C ~/.local/bin --strip-components=1 docker/docker; then
       log "Docker CLI user-space installation successful."
       exit 0
     else
