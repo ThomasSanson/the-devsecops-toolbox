@@ -5,6 +5,7 @@
     "automount",
     "seccomp",
     "semgrep",
+    "gtimeout",
     "syft",
     "cacheinfo",
     "shortstat",
