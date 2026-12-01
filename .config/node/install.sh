@@ -25,9 +25,27 @@ fi
 
 # Parallel tasks share this user's nvm aliases, npm configuration and symlinks.
 # Keep the lock until all three executables are ready for sibling shells.
-mkdir -p "$HOME/.local/state/devsecops"
-exec 9>"$HOME/.local/state/devsecops/node-install.lock"
-flock 9
+LOCK_HOME="$HOME/.local/state/devsecops"
+mkdir -p "$LOCK_HOME"
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$LOCK_HOME/node-install.lock"
+  flock 9
+else
+  # macOS ships no flock. mkdir either creates the folder or fails, in one
+  # step, so the folder is the lock. It holds its owner's process id: a lock
+  # whose owner died without removing it is taken over.
+  LOCK_DIR="$LOCK_HOME/node-install.lock.d"
+  until mkdir "$LOCK_DIR" 2>/dev/null; do
+    owner="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      rm -rf "$LOCK_DIR"
+      continue
+    fi
+    sleep 1
+  done
+  echo "$$" >"$LOCK_DIR/pid"
+  trap 'rm -rf "$LOCK_DIR"' EXIT
+fi
 
 retry_cmd() {
   cmd="$1"
@@ -79,7 +97,9 @@ export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 # so strip those lines BEFORE sourcing nvm.sh below. sed is always present;
 # npm may not yet be on PATH.
 if [ -f "$HOME/.npmrc" ]; then
-  sed -i '/^prefix[[:space:]]*=/d; /^globalconfig[[:space:]]*=/d' "$HOME/.npmrc" 2>/dev/null || true
+  # -i.bak, not -i alone: the sed of macOS takes the next word as the suffix.
+  sed -i.bak '/^prefix[[:space:]]*=/d; /^globalconfig[[:space:]]*=/d' "$HOME/.npmrc" 2>/dev/null || true
+  rm -f "$HOME/.npmrc.bak"
 fi
 
 if [ ! -s "$NVM_DIR/nvm.sh" ]; then
@@ -97,7 +117,8 @@ if [ ! -s "$NVM_DIR/nvm.sh" ]; then
     # The nvm installer downloads nvm-exec and bash_completion from
     # raw.githubusercontent.com and clones github.com in its default git mode:
     # point it at the mirror and use its script mode, which only downloads files.
-    sed -i "s#https://raw.githubusercontent.com#${RAW_URL}#g" /tmp/nvm-install.sh
+    sed -i.bak "s#https://raw.githubusercontent.com#${RAW_URL}#g" /tmp/nvm-install.sh
+    rm -f /tmp/nvm-install.sh.bak
     METHOD=script bash /tmp/nvm-install.sh >/dev/null
   else
     bash /tmp/nvm-install.sh >/dev/null

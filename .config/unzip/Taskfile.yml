@@ -49,6 +49,9 @@ tasks:
 
       🔄 Execution:
         1. Installs unzip with sudo
+    # Nothing to install, and no sudo asked, when unzip is already there.
+    status:
+      - command -v unzip
     preconditions:
       - sh: command -v sudo >/dev/null 2>&1
         msg: |
