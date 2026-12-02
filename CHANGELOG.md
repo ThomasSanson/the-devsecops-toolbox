@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 26.0.14 (2026-12-02)
+
+### Fix
+
+- **deps**: update ws, terser, minimatch and cross-spawn past their advisories
+- **macos**: let devsecops:init and the agent runner run on a Mac
+
 ## 26.0.13 (2026-12-01)
 
 ### Fix
