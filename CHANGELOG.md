@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.0.16 (2026-12-03)
+
+### Fix
+
+- **deps**: add ws, terser, hono and @hono/node-server overrides to the CodeceptJS template
+
 ## 26.0.15 (2026-12-03)
 
 ### Fix
