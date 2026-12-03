@@ -29,6 +29,10 @@
     "follow-redirects": "^1.16.2",
     "glob": "^15.0.0",
     "minimatch": "^11.0.1",
-    "cross-spawn": "^7.1.2"
+    "cross-spawn": "^7.1.2",
+    "ws": "^8.23.1",
+    "terser": "^5.51.3",
+    "hono": "^4.13.23",
+    "@hono/node-server": "^2.1.6"
   }
 }
