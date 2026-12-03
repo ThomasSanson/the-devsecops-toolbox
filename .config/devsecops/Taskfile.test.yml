@@ -456,8 +456,8 @@ tasks:
         The method rests on one fact: the test failed BEFORE the code existed.
         This guard checks that fact instead of taking anyone's word for it.
 
-        It reads the JUnit reports the suite leaves in
-        project/tests/e2e/_output/junit/ and accepts the failure only when the
+        It reads the JUnit reports the latest run left in a
+        project/tests/*/_output/junit/ folder and accepts the failure only when the
         tagged scenario was really recorded AND really failed. A run that dies
         while loading its files exits non-zero and records nothing — a crash,
         not a proof — and is refused.
@@ -470,8 +470,8 @@ tasks:
         request the code is already there and every test is expected to pass.
 
       🔧 Variables:
-        - REPORT_DIR: where the JUnit reports are (default:
-          project/tests/e2e/_output/junit)
+        - REPORT_DIR: where the JUnit reports are (default: the
+          project/tests/*/_output/junit folder the latest run wrote to)
 
       📊 Exit codes:
         - 0: the scenario ran and failed on its own check

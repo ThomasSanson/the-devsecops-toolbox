@@ -394,9 +394,9 @@ tasks:
         request the code is already there and every test is expected to pass.
 
       🔧 Variables:
-        - REPORT_DIR: where the JUnit reports are (default:
-          project/tests/application/_output/junit, where the CodeceptJS
-          sample writes them once copied into project/tests/application/)
+        - REPORT_DIR: where the JUnit reports are (default: the
+          project/tests/*/_output/junit folder the latest run wrote to,
+          where the CodeceptJS sample writes them wherever it was copied)
 
       📊 Exit codes:
         - 0: the scenario ran and failed on its own check
@@ -404,7 +404,7 @@ tasks:
           scenario passed, or it failed on its environment
         - 2: no scenario tag given
     cmds:
-      - REPORT_DIR={{.REPORT_DIR | default "project/tests/application/_output/junit"}} bash .config/devsecops/scripts/check-red-is-real.sh {{.CLI_ARGS}}
+      - {{if .REPORT_DIR}}REPORT_DIR={{.REPORT_DIR}} {{end}}bash .config/devsecops/scripts/check-red-is-real.sh {{.CLI_ARGS}}
 
   check:no-cheat:
     desc: |

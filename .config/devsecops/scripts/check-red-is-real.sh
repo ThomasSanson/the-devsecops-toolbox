@@ -45,9 +45,11 @@
 #   laid out, because every one of them lays it out differently.
 #
 # ENVIRONMENT VARIABLES:
-#   REPORT_DIR   Where the JUnit reports are (default:
-#                project/tests/e2e/_output/junit). Point it at your runner's
-#                report directory; the files are read as `results-*.xml`.
+#   REPORT_DIR   Where the JUnit reports are, read as `results-*.xml`.
+#                Unset, the gate looks in every project/tests/*/_output/junit/
+#                folder (where the CodeceptJS sample writes, whatever folder it
+#                was copied into) and reads the one the latest run wrote to.
+#                Point it at your runner's report directory otherwise.
 #
 # EXIT CODES:
 #   0  The scenario ran and failed on its own check
@@ -65,7 +67,19 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 TAG="${1:-}"
-REPORT_DIR="${REPORT_DIR:-project/tests/e2e/_output/junit}"
+# No folder given: each suite under project/tests/ keeps its reports in its
+# own _output/junit/. The latest run is the one being proven, so the folder it
+# wrote to wins. With none at all, the pattern itself names where nothing was.
+if [ -z "${REPORT_DIR:-}" ]; then
+  REPORT_DIR='project/tests/*/_output/junit'
+  newest=''
+  shopt -s nullglob
+  for report in project/tests/*/_output/junit/results-*.xml; do
+    if [ -z "${newest}" ] || [ "${report}" -nt "${newest}" ]; then newest="${report}"; fi
+  done
+  shopt -u nullglob
+  if [ -n "${newest}" ]; then REPORT_DIR="${newest%/*}"; fi
+fi
 
 if [ -z "${TAG}" ]; then
   echo -e "${RED}❌ Which scenario? Pass its tag: task devsecops:test:check:red-is-real -- @my-tag${NC}" >&2

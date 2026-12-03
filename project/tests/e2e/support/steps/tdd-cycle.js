@@ -763,7 +763,7 @@ storyboardStep(When, 'the generated project runs that test and it fails on what 
 
 storyboardStep(Then, "the generated project's own check accepts that failure as proof", async () => {
   const screen = await card('generated-project-gate-accepts', GATE)
-  for (const said of [`REPORT_DIR=${APP_JUNIT} bash`, 'The failure is real: the scenario ran and failed on its own check.', "expected 'Hello, Lambda', got ''"]) {
+  for (const said of ['] bash .config/devsecops/scripts/check-red-is-real.sh @greeting', 'The failure is real: the scenario ran and failed on its own check.', "expected 'Hello, Lambda', got ''"]) {
     assert.ok(screen.includes(said), `Expected the generated project's gate to accept the failure, with "${said}":\n${screen}`)
   }
   // Throws on any exit code but 0.

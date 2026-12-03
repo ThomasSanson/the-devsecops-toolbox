@@ -15,7 +15,7 @@ Feature: The toolbox checks the test really failed first, instead of taking anyo
     # Note: The sample also writes a report of that run: the report folder now holds results-1.xml.
     # Copy: codeceptjs run --config project/tests/application/codecept.conf.js --grep @greeting; echo "exit code $?"; ls project/tests/application/_output/junit
     When the generated project runs that test and it fails on what it checks
-    # Note: The same check as in the toolbox's own loop, typed in the generated project with no folder to point it at. The line task prints shows where it looks by default: REPORT_DIR=project/tests/application/_output/junit, the folder the sample writes to.
+    # Note: The same check as in the toolbox's own loop, typed in the generated project with no folder to point it at. The line task prints names no folder: the check looks in every project/tests/*/_output/junit/ folder and reads the one the latest run wrote to, here project/tests/application/_output/junit.
     # Note: It finds the report there and accepts the failure: "The failure is real", and it quotes the check that failed.
     # Copy: task devsecops:test:check:red-is-real -- @greeting
     Then the generated project's own check accepts that failure as proof
