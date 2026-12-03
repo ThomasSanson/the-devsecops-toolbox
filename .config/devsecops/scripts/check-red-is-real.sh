@@ -193,9 +193,11 @@ incomplete() {
 
 # The reporter escapes the scenario name and the failure message for XML; print
 # them back the way the developer wrote them, on one line: a line break, a
-# carriage return or a tab becomes a space.
+# carriage return or a tab becomes a space. pytest keeps its colours in the
+# message and writes their escape character as the text #x1B: a colour code
+# is dropped, the words stay.
 unescape() {
-  sed -e 's/&quot;/"/g' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&#10;/ /g' -e 's/&#13;/ /g' -e 's/&#9;/ /g' -e 's/&amp;/\&/g'
+  sed -e 's/#x1B\[[0-9;]*m//g' -e 's/&#27;\[[0-9;]*m//g' -e 's/&quot;/"/g' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&#10;/ /g' -e 's/&#13;/ /g' -e 's/&#9;/ /g' -e 's/&amp;/\&/g'
 }
 
 shopt -s nullglob
