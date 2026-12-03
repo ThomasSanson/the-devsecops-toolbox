@@ -404,7 +404,7 @@ tasks:
           scenario passed, or it failed on its environment
         - 2: no scenario tag given
     cmds:
-      - {{if .REPORT_DIR}}REPORT_DIR={{.REPORT_DIR}} {{end}}bash .config/devsecops/scripts/check-red-is-real.sh {{.CLI_ARGS}}
+      - '{{if .REPORT_DIR}}REPORT_DIR={{.REPORT_DIR}} {{end}}bash .config/devsecops/scripts/check-red-is-real.sh {{.CLI_ARGS}}'
 
   check:no-cheat:
     desc: |
