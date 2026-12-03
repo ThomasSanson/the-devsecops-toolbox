@@ -126,4 +126,7 @@ storyboardStep(Then, 'only that Python test ran, and the toolbox proves its fail
   // Twin: the check exits 0.
   const gate = sh(GATE)
   assert.equal(gate.status, 0, `Expected the check to accept the failure:\n${gate.stdout}${gate.stderr}`)
+  // pytest writes its colours into the report, as #x1B[...m: the developer
+  // reads the check, not the colour codes.
+  assert.ok(!/#x1B/i.test(gate.stdout), `Expected the check without colour codes:\n${gate.stdout}`)
 })
