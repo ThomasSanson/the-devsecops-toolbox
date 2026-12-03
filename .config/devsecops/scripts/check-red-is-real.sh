@@ -97,8 +97,9 @@ INFRA='ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUN
 # ends in `name="`, and so does the enclosing `<testsuite name="pytest">`.
 #
 # A Gherkin tag ends where its word ends: @greeting names a scenario tagged
-# @greeting, not one tagged @greeting-text. Any other TAG (a unit test's name)
-# is matched anywhere in the name, as before.
+# @greeting, not one tagged @greeting-text. A Gherkin tag also names the pytest
+# test that bears it: @date-figee names test_date_figee. Any other TAG (a unit
+# test's name) is matched anywhere in the name, as before.
 records() {
   # TAG='' lists every scenario, whatever its name — used by the refusal below.
   awk -v tag="${TAG}" -v infra="${INFRA}" '
@@ -108,8 +109,14 @@ records() {
       if (!match(record, pattern)) return ""
       return substr(record, RSTART + length(key) + 3, RLENGTH - length(key) - 4)
     }
-    function named(n,   at, after) {
+    function named(n,   at, after, py) {
       if (tag == "") return 1
+      # A Python test carries a tag by its name: @date-figee is
+      # test_date_figee (pytest:run filters on the same name).
+      if (substr(tag, 1, 1) == "@") {
+        py = "test_" substr(tag, 2); gsub(/-/, "_", py)
+        if (index(n, py) == 1 && substr(n, length(py) + 1, 1) !~ /[A-Za-z0-9_]/) return 1
+      }
       while ((at = index(n, tag)) > 0) {
         after = substr(n, at + length(tag), 1)
         if (substr(tag, 1, 1) != "@" || after !~ /[A-Za-z0-9_-]/) return 1

@@ -285,6 +285,10 @@
     "xtrace",
     "xunit",
     "zricethezav",
-    "SHASUMS"
+    "SHASUMS",
+    "cacheprovider",
+    "deselected",
+    "figee",
+    "junitxml"
   ]
 }

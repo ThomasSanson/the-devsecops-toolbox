@@ -105,12 +105,38 @@ tasks:
       This ensures identical rendering on macOS, Linux, and CI.
 
       Variables: TASK_CODECEPTJS_CONFIG, CODECEPTJS_TESTS_PATH
+
+      `task test -- --grep "@tag"` hands its tag to every test runner of the
+      run. When no .feature file under TASK_CODECEPTJS_TESTS_PATH_HOST carries
+      the tag, CodeceptJS has nothing to run: the task says so and starts
+      nothing, no image and no container.
     vars:
       _CODECEPTJS_CONFIG: '{{.TASK_CODECEPTJS_CONFIG | default ".config/codeceptjs/codecept.conf.sample.js"}}'
       _CODECEPTJS_TESTS_PATH_HOST: '{{.TASK_CODECEPTJS_TESTS_PATH_HOST | default "."}}'
       _CODECEPTJS_TESTS_PATH_CONTAINER: '{{.TASK_CODECEPTJS_TESTS_PATH_CONTAINER | default "/app"}}'
       _CODECEPTJS_SERVICE_NAME: '{{.TASK_CODECEPTJS_SERVICE_NAME | default "codeceptjs"}}'
       _CODECEPTJS_COMPOSE_COMMAND: '{{.TASK_CODECEPTJS_COMPOSE_COMMAND | default "docker compose -f .config/codeceptjs/docker-compose.sample.yml"}}'
+      # The words given after `--`, in CodeceptJS's own words, or SKIP.
+      _CODECEPTJS_FILTER:
+        sh: bash .config/devsecops/scripts/test-filter.sh codeceptjs {{._CODECEPTJS_TESTS_PATH_HOST}} {{.CLI_ARGS}}
+      _CODECEPTJS_TAG:
+        sh: bash .config/devsecops/scripts/test-filter.sh tag {{._CODECEPTJS_TESTS_PATH_HOST}} {{.CLI_ARGS}}
+    cmds:
+      - cmd: 'echo "CodeceptJS: no scenario tagged {{._CODECEPTJS_TAG}} under {{._CODECEPTJS_TESTS_PATH_HOST}}, nothing to run."'
+        silent: true
+        if: '{{if eq ._CODECEPTJS_FILTER "SKIP"}}true{{else}}false{{end}}'
+      - task: docker:run
+        if: '{{if eq ._CODECEPTJS_FILTER "SKIP"}}false{{else}}true{{end}}'
+        vars:
+          _CODECEPTJS_CONFIG: '{{._CODECEPTJS_CONFIG}}'
+          _CODECEPTJS_TESTS_PATH_HOST: '{{._CODECEPTJS_TESTS_PATH_HOST}}'
+          _CODECEPTJS_TESTS_PATH_CONTAINER: '{{._CODECEPTJS_TESTS_PATH_CONTAINER}}'
+          _CODECEPTJS_SERVICE_NAME: '{{._CODECEPTJS_SERVICE_NAME}}'
+          _CODECEPTJS_COMPOSE_COMMAND: '{{._CODECEPTJS_COMPOSE_COMMAND}}'
+          _CODECEPTJS_FILTER: '{{._CODECEPTJS_FILTER}}'
+
+  docker:run:
+    internal: true
     cmds:
       # 1. Start the container and wait for healthcheck
       - cmd: |
@@ -135,6 +161,6 @@ tasks:
       # 6. Run Tests
       # Note: Added '-T' to disable TTY allocation, ensuring stability in CI environments (Jenkins/GitLab).
       - cmd: |
-          {{._CODECEPTJS_COMPOSE_COMMAND}} exec -T {{._CODECEPTJS_SERVICE_NAME}} /usr/local/bin/codeceptjs run --config {{._CODECEPTJS_CONFIG}} {{.CLI_ARGS}}
+          {{._CODECEPTJS_COMPOSE_COMMAND}} exec -T {{._CODECEPTJS_SERVICE_NAME}} /usr/local/bin/codeceptjs run --config {{._CODECEPTJS_CONFIG}} {{._CODECEPTJS_FILTER}}
       - cmd: echo '🎉 CodeceptJS (Docker) tests completed successfully.'
         silent: true

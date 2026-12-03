@@ -139,6 +139,8 @@ Every code change MUST follow this cycle:
 | 9    | Full test suite                | `task devsecops:test:verify`                    | ALL PASS      |
 
 Step 1 accepts a Gherkin scenario or a unit test whose name starts with the tag.
+A pytest test carries the tag by its name: `@date-figee` is `test_date_figee`.
+`task test` hands the tag to each runner in its own words, CodeceptJS through `codeceptjs:docker` and pytest through `pytest:run`, and a runner with no test for the tag starts nothing.
 
 Steps 8 and 9 each certify a phase with one exit code: the linter passes and the change silenced none of it, then the tests pass and no check was switched off.
 
