@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.0.15 (2026-12-03)
+
+### Fix
+
+- **deps**: update commitlint monorepo to v21.3.0
+
 ## 26.0.14 (2026-12-02)
 
 ### Fix
