@@ -46,6 +46,16 @@ npx -y -p @digital-commons-official/codeceptjs-storyboard codeceptjs-storyboard-
 `replayCommand` is the command each storyboard prints to replay its scenario.
 When a run ends, `_output/index.html` lists the storyboards it rendered.
 
+`task codeceptjs:docker` starts the browser container, runs the suite in it and stops it when the run ends, passed or failed. A project task that starts its own application first stops it the same way, with a `defer` declared before the start:
+
+```yaml
+project:test:e2e:
+  cmds:
+    - defer: docker compose -f project/docker-compose.yml stop my-app
+    - docker compose -f project/docker-compose.yml up -d --wait my-app
+    - task: codeceptjs:docker
+```
+
 No companion plugin to enable: baseline-update mode probes the visual assert with `tryTo`, which since CodeceptJS 4 is an effect the engine imports itself (`codeceptjs/effects`) rather than a plugin exposing a global.
 A copy-ready `codecept.conf.sample.js` with this block already in place sits next to this file.
 

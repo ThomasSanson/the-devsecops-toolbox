@@ -138,6 +138,13 @@ tasks:
   docker:run:
     internal: true
     cmds:
+      # 0. Schedule the stop of the container: a run, passed or failed, leaves
+      # no container behind it. Declared first so that it runs last (defers run
+      # last-in first-out): the reports come back before the container stops,
+      # and a container left half-started by a failed `up --wait` stops too.
+      - defer: |
+          {{._CODECEPTJS_COMPOSE_COMMAND}} stop {{._CODECEPTJS_SERVICE_NAME}}
+        ignore_error: true
       # 1. Start the container and wait for healthcheck
       - cmd: |
           {{._CODECEPTJS_COMPOSE_COMMAND}} up -d {{._CODECEPTJS_SERVICE_NAME}} --wait
