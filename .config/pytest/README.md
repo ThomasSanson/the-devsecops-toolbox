@@ -25,11 +25,11 @@ project:test:
         TASK_PYTEST_TESTS_PATH: project/legacy/tests
 ```
 
-| Variable                 | Default                             | What it is                                                   |
-|--------------------------|-------------------------------------|--------------------------------------------------------------|
-| `TASK_PYTEST_COMMAND`    | `python3 -m pytest`                 | How the project starts pytest. It may change directory first. |
-| `TASK_PYTEST_TESTS_PATH` | `project/tests/pytest`              | The folder of the tests, from the repository root.           |
-| `TASK_PYTEST_REPORT_DIR` | `project/tests/pytest/_output/junit` | Where the JUnit report goes, as `results-1.xml`.             |
+| Variable                 | Default                              | What it is                                                    |
+|--------------------------|--------------------------------------|---------------------------------------------------------------|
+| `TASK_PYTEST_COMMAND`    | `python3 -m pytest`                  | How the project starts pytest. It may change directory first. |
+| `TASK_PYTEST_TESTS_PATH` | `project/tests/pytest`               | The folder of the tests, from the repository root.            |
+| `TASK_PYTEST_REPORT_DIR` | `project/tests/pytest/_output/junit` | Where the JUnit report goes, as `results-1.xml`.              |
 
 The folder of the tests and the report reach pytest as absolute paths, so the command may `cd` first.
 Then prove a red with `task devsecops:test:check:red-is-real REPORT_DIR=project/tests/pytest/_output/junit -- @date-figee`.
