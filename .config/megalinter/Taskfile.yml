@@ -60,6 +60,10 @@ tasks:
       MEGALINTER_CONFIG: "{{.TASK_MEGALINTER_CONFIG}}"
       DEFAULT_WORKSPACE: "{{.ROOT_DIR}}"
       REPORT_OUTPUT_FOLDER: "{{.ROOT_DIR}}/megalinter-reports"
+      # Checkov asks Prisma Cloud for rule guidelines before it scans, with a
+      # 30 s read timeout and 3 retries. A stalled answer holds it 120 s or
+      # more and MegaLinter kills it at 300 s. The scan needs none of it.
+      BC_SKIP_MAPPING: "TRUE"
     cmds:
       - /bin/bash /entrypoint.sh
 
@@ -92,7 +96,7 @@ tasks:
       # Deferred steps run last first: this one runs after the copy below, and leaves the reports to the user who ran it alone.
       - defer: chmod -R go-rwx megalinter-reports 2>/dev/null || true
       - defer: (docker cp {{.TASK_MEGALINTER_CONTAINER_NAME}}:/tmp/lint/megalinter-reports ./megalinter-reports && chown -R $(id -u):$(id -g) megalinter-reports) || true; docker rm -f {{.TASK_MEGALINTER_CONTAINER_NAME}}
-      - docker run --rm -d --name {{.TASK_MEGALINTER_CONTAINER_NAME}} -e MEGALINTER_CONFIG='{{.TASK_MEGALINTER_CONFIG}}' {{.TASK_MEGALINTER_PROXY_DOCKER_ARGS}} -v /var/run/docker.sock:/var/run/docker.sock:rw --entrypoint sleep {{.TASK_MEGALINTER_IMAGE}} infinity
+      - docker run --rm -d --name {{.TASK_MEGALINTER_CONTAINER_NAME}} -e MEGALINTER_CONFIG='{{.TASK_MEGALINTER_CONFIG}}' -e BC_SKIP_MAPPING=TRUE {{.TASK_MEGALINTER_PROXY_DOCKER_ARGS}} -v /var/run/docker.sock:/var/run/docker.sock:rw --entrypoint sleep {{.TASK_MEGALINTER_IMAGE}} infinity
       - docker cp {{.USER_WORKING_DIR}} {{.TASK_MEGALINTER_CONTAINER_NAME}}:/tmp/lint
       - docker exec {{.TASK_MEGALINTER_CONTAINER_NAME}} /bin/bash /entrypoint.sh
       - cmd: echo "🎉 All files correctly linted with megalinter!"
