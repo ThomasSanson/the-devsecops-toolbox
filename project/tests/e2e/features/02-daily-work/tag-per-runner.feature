@@ -18,7 +18,7 @@ Feature: task test hands the tag to each test runner in its own words
     # Note: The developer writes a Python test that cannot pass yet. A Python test carries a tag by its name: @date-figee becomes test_date_figee.
     # Copy: git diff project/Taskfile.yml; cat project/tests/pytest/test_dates.py
     Given a project tests with CodeceptJS and pytest, and its Python test for the tag @date-figee cannot pass yet
-    # Note: One command, the one of the TDD cycle. No Gherkin scenario carries @date-figee, so CodeceptJS says so and starts nothing. pytest runs that one test, and it fails on its check: exit code 1.
+    # Note: One command, the one of the TDD cycle. No Gherkin scenario carries @date-figee, so CodeceptJS says so and starts nothing. pytest runs that one test, and it fails on its check: exit code 201, Task's code for a failed task.
     # Copy: task test -- --grep "@date-figee"; echo "exit code $?"
     When the developer runs the tests of the tag @date-figee
     # Note: pytest:run wrote a JUnit report of that run. The toolbox's check reads it and accepts the failure as real: the test ran and failed on its own check.

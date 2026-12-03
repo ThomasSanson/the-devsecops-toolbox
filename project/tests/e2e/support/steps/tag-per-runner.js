@@ -104,12 +104,12 @@ storyboardStep(Given, 'a project tests with CodeceptJS and pytest, and its Pytho
 
 storyboardStep(When, 'the developer runs the tests of the tag @date-figee', async () => {
   const screen = await card('one-tag-one-test', `${RUN}; echo "exit code $?"`, DURATION_MASKS)
-  for (const said of [`CodeceptJS: no scenario tagged ${TAG} under project/tests/e2e, nothing to run.`, '1 failed', 'exit code 1']) {
+  for (const said of [`CodeceptJS: no scenario tagged ${TAG} under project/tests/e2e, nothing to run.`, '1 failed', 'exit code 201']) {
     assert.ok(screen.includes(said), `Expected "${said}" on screen:\n${screen}`)
   }
   // Twin: the same run, off camera, fails, and its report holds that one test.
   const again = sh(RUN)
-  assert.equal(again.status, 1, `Expected the run to fail with exit code 1:\n${again.stdout}${again.stderr}`)
+  assert.equal(again.status, 201, `Expected the run to fail with Task's exit code 201:\n${again.stdout}${again.stderr}`)
   const xml = fs.readFileSync(path.join(PROJECT, JUNIT, 'results-1.xml'), 'utf8')
   const tests = [...xml.matchAll(/<testcase [^>]*name="([^"]+)"/g)].map(m => m[1])
   assert.deepEqual(tests, ['test_date_figee'], `Only the tagged test may run:\n${xml}`)
