@@ -47,9 +47,18 @@ tag=''
 rest=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --grep) tag="${2:-}"; shift 2 || shift ;;
-    --grep=*) tag="${1#--grep=}"; shift ;;
-    *) rest+=("$1"); shift ;;
+  --grep)
+    tag="${2:-}"
+    shift 2 || shift
+    ;;
+  --grep=*)
+    tag="${1#--grep=}"
+    shift
+    ;;
+  *)
+    rest+=("$1")
+    shift
+    ;;
   esac
 done
 
@@ -59,35 +68,35 @@ done
 quoted="$(printf '%s' "${tag}" | sed 's/[][\.*^$+?(){}|/]/\\&/g')"
 
 case "${RUNNER}" in
-  codeceptjs)
-    if [ -z "${tag}" ]; then
-      printf '%s\n' "${rest[*]:-}"
-    elif grep -rqE --include='*.feature' "(^|[[:space:]])${quoted}([[:space:]]|\$)" "${TESTS}" 2>/dev/null; then
-      printf -- '--grep %s\n' "${tag}"
-    else
-      echo SKIP
-    fi
-    ;;
-  pytest)
-    if [ -z "${tag}" ]; then
-      echo ''
-      exit 0
-    fi
-    name="test_$(printf '%s' "${tag#@}" | tr -- '-' '_')"
-    # pytest's -k matches a part of the name: test_date_figee_late is the
-    # test of another tag, @date-figee-late, so it is left out.
-    if grep -rqE --include='*.py' "def ${name}\(" "${TESTS}" 2>/dev/null; then
-      printf -- '-k "%s and not %s_"\n' "${name}" "${name}"
-    else
-      echo SKIP
-    fi
-    ;;
-  tag)
-    # The tag alone, for a runner's own message.
-    printf '%s\n' "${tag}"
-    ;;
-  *)
-    echo "Unknown runner: ${RUNNER} (codeceptjs or pytest)" >&2
-    exit 2
-    ;;
+codeceptjs)
+  if [ -z "${tag}" ]; then
+    printf '%s\n' "${rest[*]:-}"
+  elif grep -rqE --include='*.feature' "(^|[[:space:]])${quoted}([[:space:]]|\$)" "${TESTS}" 2>/dev/null; then
+    printf -- '--grep %s\n' "${tag}"
+  else
+    echo SKIP
+  fi
+  ;;
+pytest)
+  if [ -z "${tag}" ]; then
+    echo ''
+    exit 0
+  fi
+  name="test_$(printf '%s' "${tag#@}" | tr -- '-' '_')"
+  # pytest's -k matches a part of the name: test_date_figee_late is the
+  # test of another tag, @date-figee-late, so it is left out.
+  if grep -rqE --include='*.py' "def ${name}\(" "${TESTS}" 2>/dev/null; then
+    printf -- '-k "%s and not %s_"\n' "${name}" "${name}"
+  else
+    echo SKIP
+  fi
+  ;;
+tag)
+  # The tag alone, for a runner's own message.
+  printf '%s\n' "${tag}"
+  ;;
+*)
+  echo "Unknown runner: ${RUNNER} (codeceptjs or pytest)" >&2
+  exit 2
+  ;;
 esac
