@@ -103,7 +103,9 @@ storyboardStep(Given, 'a project tests with CodeceptJS and pytest, and its Pytho
 })
 
 storyboardStep(When, 'the developer runs the tests of the tag @date-figee', async () => {
-  const screen = await card('one-tag-one-test', `${RUN}; echo "exit code $?"`, DURATION_MASKS)
+  // The test phase prints its checks first: the card keeps the runners' part,
+  // and PIPESTATUS keeps the exit code of task, not of tail.
+  const screen = await card('one-tag-one-test', `${RUN} 2>&1 | tail -n 24; echo "exit code \${PIPESTATUS[0]}"`, DURATION_MASKS)
   for (const said of [`CodeceptJS: no scenario tagged ${TAG} under project/tests/e2e, nothing to run.`, '1 failed', 'exit code 201']) {
     assert.ok(screen.includes(said), `Expected "${said}" on screen:\n${screen}`)
   }
