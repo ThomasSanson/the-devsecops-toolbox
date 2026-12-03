@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.0.17 (2026-12-03)
+
+### Fix
+
+- **megalinter**: stop checkov from fetching Prisma Cloud guidelines
+
 ## 26.0.16 (2026-12-03)
 
 ### Fix
