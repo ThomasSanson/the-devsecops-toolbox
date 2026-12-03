@@ -771,6 +771,75 @@ storyboardStep(Then, "the generated project's own check accepts that failure as 
 })
 
 // ===========================================================================
+// @red-is-real-any-suite: the same proof, for a suite kept in project/tests/e2e.
+// ===========================================================================
+//
+// Many generated projects keep their tests in project/tests/e2e/, not in the
+// folder the CodeceptJS tasks point at. Typed with no folder, the check must
+// find that suite's report on its own.
+
+const SUITE_PROJECT = '/tmp/e2e-generated-suite'
+const SUITE = 'project/tests/e2e'
+const SUITE_FEATURE = `${SUITE}/features/greeting.feature`
+const SUITE_STEPS = `${SUITE}/step_definitions/application_steps.js`
+const SUITE_JUNIT = `${SUITE}/_output/junit`
+const SUITE_COPY = `cp .config/codeceptjs/codecept.conf.sample.js ${SUITE}/codecept.conf.js`
+const SUITE_RUN = `codeceptjs run --config ${SUITE}/codecept.conf.js --grep ${TAG}`
+
+let suite = null
+
+After((test) => {
+  if (!owns(test, '@red-is-real-any-suite')) return
+  if (suite && suite.closeTerminal) suite.closeTerminal()
+  for (const leftover of [SUITE_PROJECT, `${SUITE_PROJECT}.gitconfig`]) fs.rmSync(leftover, { recursive: true, force: true })
+  suite = null
+})
+
+storyboardStep(Given, 'a generated project keeps its test suite in project/tests/e2e with a test that cannot pass yet', async () => {
+  fs.rmSync(SUITE_PROJECT, { recursive: true, force: true })
+  renderProject({}, { dst: SUITE_PROJECT })
+  fs.symlinkSync('/app/.config/codeceptjs/node_modules', path.join(SUITE_PROJECT, '.config/codeceptjs/node_modules'))
+  const gitConfig = `${SUITE_PROJECT}.gitconfig`
+  fs.writeFileSync(gitConfig, '[safe]\n\tdirectory = *\n[user]\n\temail = e2e@test.local\n\tname = e2e\n[init]\n\tdefaultBranch = main\n')
+  suite = { env: nestedEnv({ GIT_CONFIG_GLOBAL: gitConfig }) }
+  delete suite.env.REPORT_DIR
+  execSync('git init -q && git add -A && git commit -qm "the generated project"', { cwd: SUITE_PROJECT, env: suite.env })
+
+  for (const [file, body] of [[SUITE_FEATURE, APP_FEATURE_BODY], [SUITE_STEPS, APP_STEPS_BODY]]) {
+    fs.mkdirSync(path.join(SUITE_PROJECT, path.dirname(file)), { recursive: true })
+    fs.writeFileSync(path.join(SUITE_PROJECT, file), body)
+  }
+  suite.closeTerminal = await openLocalTerminal(I, { cwd: SUITE_PROJECT, env: suite.env, port: 7721, height: 800 })
+  const screen = await card('e2e-suite-writes-its-test', `${SUITE_COPY} && git add -N . && git status --short`)
+  for (const said of [`${SUITE}/codecept.conf.js`, SUITE_FEATURE, SUITE_STEPS]) {
+    assert.ok(screen.includes(said), `Expected the copy and the new test on screen, with "${said}":\n${screen}`)
+  }
+  // Twin: the suite's three files are the only change, all under project/tests/e2e.
+  const added = execSync('git diff --name-only', { cwd: SUITE_PROJECT, env: suite.env, encoding: 'utf8' }).trim().split('\n')
+  assert.deepEqual(added, [`${SUITE}/codecept.conf.js`, SUITE_FEATURE, SUITE_STEPS], 'The suite lives in project/tests/e2e, nothing else changed')
+})
+
+storyboardStep(When, 'that suite runs the test and it fails on what it checks', async () => {
+  const screen = await card('e2e-suite-test-fails', `${SUITE_RUN}; echo "exit code $?"; ls ${SUITE_JUNIT}`)
+  for (const said of ["expected 'Hello, Lambda', got ''", 'exit code 1', 'results-1.xml']) {
+    assert.ok(screen.includes(said), `Expected the failed run and its report on screen, with "${said}":\n${screen}`)
+  }
+  // Twin: the report sits in the suite's own folder, and nowhere else.
+  const xml = fs.readFileSync(path.join(SUITE_PROJECT, SUITE_JUNIT, 'results-1.xml'), 'utf8')
+  assert.ok(xml.includes(TAG) && xml.includes('<failure'), `The report must hold the ${TAG} scenario and its failure:\n${xml}`)
+  assert.ok(!fs.existsSync(path.join(SUITE_PROJECT, APP_JUNIT)), `No report may sit in ${APP_JUNIT}`)
+})
+
+storyboardStep(Then, "the check finds that suite's report on its own and accepts the failure", async () => {
+  const screen = await card('e2e-suite-gate-accepts', GATE)
+  for (const said of ['] bash .config/devsecops/scripts/check-red-is-real.sh @greeting', 'The failure is real: the scenario ran and failed on its own check.', "expected 'Hello, Lambda', got ''"]) {
+    assert.ok(screen.includes(said), `Expected the check to find the suite's report with no folder given, with "${said}":\n${screen}`)
+  }
+  // Twin: throws on any exit code but 0.
+  execSync(GATE, { cwd: SUITE_PROJECT, env: suite.env, stdio: 'pipe' })
+})
+
+// ===========================================================================
 // @agent-run: one entry point runs a task for an assistant, from the root of
 // the repository, and keeps the task's own verdict in a file of its own that
 // nothing typed after the run can rewrite.
