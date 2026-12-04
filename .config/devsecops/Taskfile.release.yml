@@ -67,6 +67,9 @@ tasks:
       # release has just cut. Off it, a merge request for instance, it always
       # runs: commitizen cut nothing there on purpose, and the project's step
       # is a dry run that proves its package still builds.
+      # A version is published only by the pipeline that cut it. If its package
+      # is lost while its tag stays, no later pipeline rebuilds it. Rebuilding is
+      # a deliberate step, in its own issue.
       - cmd: 'echo "⏭️  No new version on {{.TASK_DEVSECOPS_RELEASE_DEFAULT_BRANCH}}: VERSION is still {{.TASK_DEVSECOPS_RELEASE_STARTING_VERSION}}, so project:release does not run and publishes nothing."'
         silent: true
         if: '[ "{{.TASK_DEVSECOPS_RELEASE_CURRENT_BRANCH}}" = "{{.TASK_DEVSECOPS_RELEASE_DEFAULT_BRANCH}}" ] && [ "$(cat VERSION 2>/dev/null)" = "{{.TASK_DEVSECOPS_RELEASE_STARTING_VERSION}}" ]'
