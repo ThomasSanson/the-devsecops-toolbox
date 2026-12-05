@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.0.19 (2026-12-05)
+
+### Fix
+
+- **deps**: update mcr.microsoft.com/playwright docker tag to v1.65.2
+
 ## 26.0.18 (2026-12-04)
 
 ### Fix
