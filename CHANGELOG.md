@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 26.0.20 (2026-12-05)
+
+### Fix
+
+- **release**: leave only the project's release call to project mode
+- **release**: publish only a version the release has just cut
+
 ## 26.0.19 (2026-12-05)
 
 ### Fix
