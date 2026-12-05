@@ -173,6 +173,8 @@ Read the acts in order and you follow one developer from an empty project all th
   Replay: `task project:test:e2e -- --grep "@build-coverage-example"`
 - [**tag-per-runner**](02-daily-work/tag-per-runner.md): In a project that tests with CodeceptJS and pytest, `task test -- --grep "@date-figee"` runs only the Python test that carries the tag, CodeceptJS starts nothing, and the toolbox proves the failure is real.
   Replay: `task project:test:e2e -- --grep "@tag-per-runner"`
+- [**browser-cleanup**](02-daily-work/browser-cleanup.md): A test run through codeceptjs:docker fails, and the browser container it started stops with it: no container of the run is left running.
+  Replay: `task project:test:e2e -- --grep "@browser-cleanup"`
 
 ## Act 3 — Evolution (`03-evolution`)
 
