@@ -84,7 +84,7 @@ codeceptjs run --config project/tests/application/codecept.conf.js --grep @greet
 
 [![Then the generated project's own check accepts that failure as proof](../../screenshots/base/02-daily-work/generated-project-red/generated-project-gate-accepts.webp)](../../screenshots/base/02-daily-work/generated-project-red/generated-project-gate-accepts.webp)
 
-The same check as in the toolbox's own loop, typed in the generated project with no folder to point it at. The line task prints shows where it looks by default: REPORT\_DIR\=project/tests/application/\_output/junit, the folder the sample writes to.
+The same check as in the toolbox's own loop, typed in the generated project with no folder to point it at. The line task prints names no folder: the check looks in every project/tests/\*/\_output/junit/ folder and reads the one the latest run wrote to, here project/tests/application/\_output/junit.
 It finds the report there and accepts the failure: "The failure is real", and it quotes the check that failed.
 
 <details>
