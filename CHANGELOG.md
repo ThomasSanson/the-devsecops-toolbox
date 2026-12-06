@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 26.1.1 (2026-12-06)
+
+### Fix
+
+- **devsecops**: quote the red-is-real command of the generated Taskfile
+- **devsecops**: find the newest junit report of any suite in check:red-is-real
+
 ## 26.1.0 (2026-12-06)
 
 ### Feat
