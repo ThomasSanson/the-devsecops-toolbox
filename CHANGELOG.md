@@ -2,6 +2,17 @@
 
 # Changelog
 
+## 26.1.0 (2026-12-06)
+
+### Feat
+
+- **test**: hand the tag of task test to each runner in its own words
+
+### Fix
+
+- **devsecops**: drop the colour codes pytest leaves in the failure message of check:red-is-real (Refs #385)
+- **test**: make the test filter script executable like its neighbours (Refs #385)
+
 ## 26.0.21 (2026-12-06)
 
 ### Fix
