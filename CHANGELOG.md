@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.1.2 (2026-12-07)
+
+### Fix
+
+- **deps**: update dependency cross-spawn to v8
+
 ## 26.1.1 (2026-12-06)
 
 ### Fix
