@@ -64,11 +64,10 @@ tasks:
       # 30 s read timeout and 3 retries. A stalled answer holds it 120 s or
       # more and MegaLinter kills it at 300 s. The scan needs none of it.
       BC_SKIP_MAPPING: "TRUE"
-      # Checkov starts one forked worker per core it sees, 16 on the CI runners.
-      # The parent waits on each worker's pipe and never gives up, so one stuck
-      # worker holds it until MegaLinter kills it at 300 s. Two workers, as
-      # PARALLEL_PROCESS_NUMBER does for the other linters.
-      CHECKOV_WORKERS_NUMBER: "2"
+      # Checkov forks one worker per core it sees, 16 on the CI runners, and its
+      # parent waits on each worker's pipe with no timeout. Two workers did not
+      # stop the stalls (2 of 5 runs killed at 300 s), so it scans in one process.
+      CHECKOV_PARALLELIZATION_TYPE: "none"
     cmds:
       - /bin/bash /entrypoint.sh
 
@@ -101,7 +100,7 @@ tasks:
       # Deferred steps run last first: this one runs after the copy below, and leaves the reports to the user who ran it alone.
       - defer: chmod -R go-rwx megalinter-reports 2>/dev/null || true
       - defer: (docker cp {{.TASK_MEGALINTER_CONTAINER_NAME}}:/tmp/lint/megalinter-reports ./megalinter-reports && chown -R $(id -u):$(id -g) megalinter-reports) || true; docker rm -f {{.TASK_MEGALINTER_CONTAINER_NAME}}
-      - docker run --rm -d --name {{.TASK_MEGALINTER_CONTAINER_NAME}} -e MEGALINTER_CONFIG='{{.TASK_MEGALINTER_CONFIG}}' -e BC_SKIP_MAPPING=TRUE -e CHECKOV_WORKERS_NUMBER=2 {{.TASK_MEGALINTER_PROXY_DOCKER_ARGS}} -v /var/run/docker.sock:/var/run/docker.sock:rw --entrypoint sleep {{.TASK_MEGALINTER_IMAGE}} infinity
+      - docker run --rm -d --name {{.TASK_MEGALINTER_CONTAINER_NAME}} -e MEGALINTER_CONFIG='{{.TASK_MEGALINTER_CONFIG}}' -e BC_SKIP_MAPPING=TRUE -e CHECKOV_PARALLELIZATION_TYPE=none {{.TASK_MEGALINTER_PROXY_DOCKER_ARGS}} -v /var/run/docker.sock:/var/run/docker.sock:rw --entrypoint sleep {{.TASK_MEGALINTER_IMAGE}} infinity
       - docker cp {{.USER_WORKING_DIR}} {{.TASK_MEGALINTER_CONTAINER_NAME}}:/tmp/lint
       - docker exec {{.TASK_MEGALINTER_CONTAINER_NAME}} /bin/bash /entrypoint.sh
       - cmd: echo "🎉 All files correctly linted with megalinter!"
