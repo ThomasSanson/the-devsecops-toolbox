@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.1.3 (2026-12-07)
+
+### Fix
+
+- **megalinter**: run checkov with two workers
+
 ## 26.1.2 (2026-12-07)
 
 ### Fix
