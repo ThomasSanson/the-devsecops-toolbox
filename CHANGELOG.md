@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.1.4 (2026-12-08)
+
+### Fix
+
+- **codeceptjs**: stop the browser container when the run ends
+
 ## 26.1.3 (2026-12-07)
 
 ### Fix
