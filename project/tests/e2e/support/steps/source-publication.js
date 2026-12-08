@@ -776,9 +776,6 @@ storyboardStep(Then, 'the job opens a merge request asking the owners to approve
   const asked = (thread.notes || []).find(n => !n.system)
   mustContain(asked.body, 'Resolve this thread', 'the toolbox must leave a question, not a note')
   mustContain(mr.description, OWNER_USERNAME, 'the merge request must name the owners it is asking')
-  // GitLab writes "restored source branch" in the background, so the card must
-  // wait for it or the activity list is one line longer on some runs.
-  await waitSystemNotes(mr.iid, lambdaHeaders(), 'restored source branch')
 
   await storyFrame('publication-approval-mr', gitlabUrl.mr(global.pubPrivate, mr.iid), {
     waitText: 'Merge blocked',
