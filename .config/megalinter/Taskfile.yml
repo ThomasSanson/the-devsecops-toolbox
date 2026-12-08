@@ -75,18 +75,23 @@ tasks:
       CKV_SKIP_PACKAGE_UPDATE_CHECK: "true"
     cmds:
       # TEMPORARY probe for issue 386: at 150 s, say what a stalled checkov waits on.
-      # cspell:ignore ppid wchan etime tanp pgrep resolv
+      # cspell:ignore ppid wchan etime tanp pgrep resolv netstat
       - cmd: |
           mkdir -p megalinter-reports
           ( sleep 150
             {
-              date
-              ps -eo pid,ppid,stat,wchan:24,etime,comm
-              ss -tanp 2>&1
-              for p in $(pgrep -f 'bin/checkov'); do
-                echo "== checkov pid $p"; cat /proc/$p/wchan; echo; ls -l /proc/$p/fd; cat /proc/$p/status | grep -E 'State|Threads'
+              date || true
+              ps -eo pid,ppid,stat,etime,comm || true
+              (ss -tanp || netstat -tanp || cat /proc/net/tcp) 2>&1 || true
+              for d in /proc/[0-9]*; do
+                tr '\0' ' ' < $d/cmdline 2>/dev/null | grep -q 'bin/checkov' || continue
+                p=${d#/proc/}
+                echo "== checkov pid $p"
+                cat /proc/$p/wchan || true; echo
+                ls -l /proc/$p/fd || true
+                grep -E 'State|Threads' /proc/$p/status || true
               done
-              cat /etc/resolv.conf
+              cat /etc/resolv.conf || true
             } > megalinter-reports/checkov-probe.txt 2>&1
           ) &
       - /bin/bash /entrypoint.sh
