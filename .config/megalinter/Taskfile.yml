@@ -80,7 +80,7 @@ tasks:
           ( sleep 150
             {
               date
-              ps -eo pid,ppid,stat,wchan:24,etime,args
+              ps -eo pid,ppid,stat,wchan:24,etime,comm
               ss -tanp 2>&1
               for p in $(pgrep -f 'bin/checkov'); do
                 echo "== checkov pid $p"; cat /proc/$p/wchan; echo; ls -l /proc/$p/fd; cat /proc/$p/status | grep -E 'State|Threads'
