@@ -75,6 +75,7 @@ tasks:
       CKV_SKIP_PACKAGE_UPDATE_CHECK: "true"
     cmds:
       # TEMPORARY probe for issue 386: at 150 s, say what a stalled checkov waits on.
+      # cspell:ignore ppid wchan etime tanp pgrep resolv
       - cmd: |
           mkdir -p megalinter-reports
           ( sleep 150
