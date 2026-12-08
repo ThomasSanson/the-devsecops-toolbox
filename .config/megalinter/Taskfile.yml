@@ -73,27 +73,15 @@ tasks:
       # timeout does not cover the DNS lookup, so a stalled lookup holds it
       # until MegaLinter kills it at 300 s, with no output.
       CKV_SKIP_PACKAGE_UPDATE_CHECK: "true"
+      # In GitLab CI, Checkov's gitlab_configuration runner calls the GitLab API
+      # for the groups and the project approvals before it scans, through
+      # CI_SERVER_URL. A worker stuck on that call held the parent until
+      # MegaLinter killed it at 300 s (probe of pipeline 3168447239: a worker
+      # asleep with an open connection to gitlab.com). Only the CKV_GITLAB_*
+      # checks use those files, and they judge the GitLab project settings,
+      # not the files of the repository.
+      CKV_GITLAB_CONFIG_FETCH_DATA: "false"
     cmds:
-      # TEMPORARY probe for issue 386: at 150 s, say what a stalled checkov waits on.
-      # cspell:ignore ppid wchan etime tanp pgrep resolv netstat
-      - cmd: |
-          mkdir -p megalinter-reports
-          ( sleep 150
-            {
-              date || true
-              ps -eo pid,ppid,stat,etime,comm || true
-              (ss -tanp || netstat -tanp || cat /proc/net/tcp) 2>&1 || true
-              for d in /proc/[0-9]*; do
-                tr '\0' ' ' < $d/cmdline 2>/dev/null | grep -q 'bin/checkov' || continue
-                p=${d#/proc/}
-                echo "== checkov pid $p"
-                cat /proc/$p/wchan || true; echo
-                ls -l /proc/$p/fd || true
-                grep -E 'State|Threads' /proc/$p/status || true
-              done
-              cat /etc/resolv.conf || true
-            } > megalinter-reports/checkov-probe.txt 2>&1
-          ) &
       - /bin/bash /entrypoint.sh
 
   docker:
@@ -125,7 +113,7 @@ tasks:
       # Deferred steps run last first: this one runs after the copy below, and leaves the reports to the user who ran it alone.
       - defer: chmod -R go-rwx megalinter-reports 2>/dev/null || true
       - defer: (docker cp {{.TASK_MEGALINTER_CONTAINER_NAME}}:/tmp/lint/megalinter-reports ./megalinter-reports && chown -R $(id -u):$(id -g) megalinter-reports) || true; docker rm -f {{.TASK_MEGALINTER_CONTAINER_NAME}}
-      - docker run --rm -d --name {{.TASK_MEGALINTER_CONTAINER_NAME}} -e MEGALINTER_CONFIG='{{.TASK_MEGALINTER_CONFIG}}' -e BC_SKIP_MAPPING=TRUE -e CHECKOV_WORKERS_NUMBER=2 -e CKV_SKIP_PACKAGE_UPDATE_CHECK=true {{.TASK_MEGALINTER_PROXY_DOCKER_ARGS}} -v /var/run/docker.sock:/var/run/docker.sock:rw --entrypoint sleep {{.TASK_MEGALINTER_IMAGE}} infinity
+      - docker run --rm -d --name {{.TASK_MEGALINTER_CONTAINER_NAME}} -e MEGALINTER_CONFIG='{{.TASK_MEGALINTER_CONFIG}}' -e BC_SKIP_MAPPING=TRUE -e CHECKOV_WORKERS_NUMBER=2 -e CKV_SKIP_PACKAGE_UPDATE_CHECK=true -e CKV_GITLAB_CONFIG_FETCH_DATA=false {{.TASK_MEGALINTER_PROXY_DOCKER_ARGS}} -v /var/run/docker.sock:/var/run/docker.sock:rw --entrypoint sleep {{.TASK_MEGALINTER_IMAGE}} infinity
       - docker cp {{.USER_WORKING_DIR}} {{.TASK_MEGALINTER_CONTAINER_NAME}}:/tmp/lint
       - docker exec {{.TASK_MEGALINTER_CONTAINER_NAME}} /bin/bash /entrypoint.sh
       - cmd: echo "🎉 All files correctly linted with megalinter!"
