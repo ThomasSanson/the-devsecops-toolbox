@@ -49,6 +49,9 @@
   "semanticCommitScope": "deps",
   "dependencyDashboard": true,
   "includePaths": [".config/devsecops/.copier-answers.yml", "project/**"],
+  "kubernetes": {
+    "managerFilePatterns": ["/^project/(.+/)?kustomize/.+\\.ya?ml$/"]
+  },
   "packageRules": [
     {
       "description": "DevSecOps Toolbox: {% if install_scope == 'publication' %}update the publication component{% else %}update .copier-answers.yml and run task devsecops:code:sync-templates to regenerate all files{% endif %}",
@@ -91,7 +94,8 @@
       "groupName": "project dependencies"
     },
     {
-      "description": "Deployment manifests: an image tag there says what is deployed, not a dependency to keep up. A fix commit that bumped the project's own image made a release, whose new image Renovate bumped again, in a loop. A version reaches an environment through a merge request someone opens.",
+      "description": "Deployment manifests: the project's own image there says what is deployed, not a dependency to keep up. A fix commit that bumped it made a release, whose new image Renovate bumped again, in a loop. A version reaches an environment through a merge request someone opens. A third-party image (quay.io/keycloak/keycloak) is not touched by this rule: Renovate bumps it in the manifest and in the Dockerfile in the same merge request.",
+      "matchPackageNames": ["/(^|\\/){{ project_slug }}(\\/|$)/"],
       "matchFileNames": [
         "project/kustomize/**",
         "project/*/kustomize/**",
