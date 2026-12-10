@@ -113,7 +113,9 @@ tasks:
     vars:
       _CODECEPTJS_CONFIG: '{{.TASK_CODECEPTJS_CONFIG | default ".config/codeceptjs/codecept.conf.sample.js"}}'
       _CODECEPTJS_TESTS_PATH_HOST: '{{.TASK_CODECEPTJS_TESTS_PATH_HOST | default "."}}'
-      _CODECEPTJS_TESTS_PATH_CONTAINER: '{{.TASK_CODECEPTJS_TESTS_PATH_CONTAINER | default "/app"}}'
+      # Default: the host path mirrored under /app, where the image keeps
+      # CodeceptJS (project/tests/e2e -> /app/project/tests/e2e).
+      _CODECEPTJS_TESTS_PATH_CONTAINER: '{{.TASK_CODECEPTJS_TESTS_PATH_CONTAINER | default (printf "/app/%s" (trimPrefix "./" ._CODECEPTJS_TESTS_PATH_HOST) | trimSuffix "/." | trimSuffix "/" | replace "/app/." "/app")}}'
       _CODECEPTJS_SERVICE_NAME: '{{.TASK_CODECEPTJS_SERVICE_NAME | default "codeceptjs"}}'
       _CODECEPTJS_COMPOSE_COMMAND: '{{.TASK_CODECEPTJS_COMPOSE_COMMAND | default "docker compose -f .config/codeceptjs/docker-compose.sample.yml"}}'
       # The words given after `--`, in CodeceptJS's own words, or SKIP.
@@ -150,9 +152,11 @@ tasks:
           {{._CODECEPTJS_COMPOSE_COMMAND}} up -d {{._CODECEPTJS_SERVICE_NAME}} --wait
       # 2. Cleanup: Wipe the target directory inside the container first.
       # This prevents "zombie files" (files deleted on host but remaining in container) from corrupting the run.
+      # /app is the image's working directory and holds CodeceptJS: it is never wiped.
       - cmd: |
           {{._CODECEPTJS_COMPOSE_COMMAND}} exec -T {{._CODECEPTJS_SERVICE_NAME}} rm -rf {{._CODECEPTJS_TESTS_PATH_CONTAINER}}
         ignore_error: true
+        if: '{{if or (eq ._CODECEPTJS_TESTS_PATH_CONTAINER "/app") (eq ._CODECEPTJS_TESTS_PATH_CONTAINER "/app/")}}false{{else}}true{{end}}'
       # 3. Create the directory structure inside container
       - cmd: |
           {{._CODECEPTJS_COMPOSE_COMMAND}} exec -T {{._CODECEPTJS_SERVICE_NAME}} mkdir -p {{._CODECEPTJS_TESTS_PATH_CONTAINER}}
