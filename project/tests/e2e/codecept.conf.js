@@ -92,6 +92,7 @@ exports.config = {
       './support/steps/team-compose-task.js',
       './support/steps/tag-per-runner.js',
       './support/steps/browser-cleanup.js',
+      './support/steps/update-baselines-compose.js',
       './support/steps/shipped-guides.js',
       './support/steps/update-conflict.js',
       './support/steps/scanner-log-redaction.js',
