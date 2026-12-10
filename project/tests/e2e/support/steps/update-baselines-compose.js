@@ -11,7 +11,7 @@
  */
 const assert = require('assert/strict')
 const fs = require('fs')
-const { execSync, spawnSync } = require('child_process')
+const { spawnSync } = require('child_process')
 const { renderProject } = require('../helpers/copierRender')
 const { openLocalTerminal } = require('../helpers/localTerminal')
 const { terminalCard } = require('../terminal/capture')
