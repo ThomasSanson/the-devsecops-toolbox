@@ -175,6 +175,8 @@ Read the acts in order and you follow one developer from an empty project all th
   Replay: `task project:test:e2e -- --grep "@tag-per-runner"`
 - [**browser-cleanup**](02-daily-work/browser-cleanup.md): A test run through codeceptjs:docker fails, and the browser container it started stops with it: no container of the run is left running.
   Replay: `task project:test:e2e -- --grep "@browser-cleanup"`
+- [**update-baselines-compose**](02-daily-work/update-baselines-compose.md): The sample CodeceptJS compose passes TASK_E2E_UPDATE_BASELINES and CI to the test container: with the update mode on, the container receives it, and by default it receives it empty.
+  Replay: `task project:test:e2e -- --grep "@update-baselines-compose"`
 
 ## Act 3 — Evolution (`03-evolution`)
 

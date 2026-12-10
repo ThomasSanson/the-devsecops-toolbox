@@ -48,7 +48,7 @@ storyboardStep(Given, 'a project with the sample CodeceptJS compose', async () =
 
   run.closeTerminal = await openLocalTerminal(I, { cwd: PROJECT, env, port: 7721, height: 600 })
   const screen = await card('sample-environment', 'grep -n "TASK_E2E_UPDATE_BASELINES\\|CI=" .config/codeceptjs/docker-compose.sample.yml')
-  assert.ok(screen.includes('TASK_E2E_UPDATE_BASELINES=${TASK_E2E_UPDATE_BASELINES:-}'), `Expected the forwarded update mode on screen:\n${screen}`)
+  assert.ok(screen.includes(`TASK_E2E_UPDATE_BASELINES=\${TASK_E2E_UPDATE_BASELINES:-}`), `Expected the forwarded update mode on screen:\n${screen}`)
   // Twin: the sample file on disk forwards both variables.
   const sample = fs.readFileSync(`${PROJECT}/${SAMPLE}`, 'utf8')
   assert.match(sample, /- TASK_E2E_UPDATE_BASELINES=\$\{TASK_E2E_UPDATE_BASELINES:-\}/)
