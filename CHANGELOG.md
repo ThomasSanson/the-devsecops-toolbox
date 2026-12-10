@@ -2,6 +2,14 @@
 
 # Changelog
 
+## 26.1.5 (2026-12-10)
+
+### Fix
+
+- **megalinter**: stop checkov from calling the GitLab API in CI
+- **megalinter**: skip the checkov update check
+- **megalinter**: scan with checkov in one process
+
 ## 26.1.4 (2026-12-08)
 
 ### Fix
