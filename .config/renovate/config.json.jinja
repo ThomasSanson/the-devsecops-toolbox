@@ -94,13 +94,28 @@
       "groupName": "project dependencies"
     },
     {
-      "description": "Deployment manifests: the project's own image there says what is deployed, not a dependency to keep up. A fix commit that bumped it made a release, whose new image Renovate bumped again, in a loop. A version reaches an environment through a merge request someone opens. A third-party image (quay.io/keycloak/keycloak) is not touched by this rule: Renovate bumps it in the manifest and in the Dockerfile in the same merge request.",
-      "matchPackageNames": ["/(^|\\/){{ project_slug }}(\\/|$)/"],
+      "description": "Deployment manifests: the kustomize images: of an overlay pin the project's own image, which says what is deployed, not a dependency to keep up. A fix commit that bumped it made a release, whose new image Renovate bumped again, in a loop. A version reaches an environment through a merge request someone opens. Only the kustomize manager is switched off: a third-party image written in a Deployment (quay.io/keycloak/keycloak) stays tracked, so Renovate bumps it in the manifest and in the Dockerfile in the same merge request.",
+      "matchManagers": ["kustomize"],
       "matchFileNames": [
         "project/kustomize/**",
         "project/*/kustomize/**",
         "project/argocd/**"
       ],
+      "enabled": false
+    },
+    {
+      "description": "Deployment manifests: a Deployment may also write the project's own image, built by the project's pipeline and pushed to the platform's registry. The same loop applies, so images of that registry stay off here. Images of every other registry (quay.io, docker.io, ghcr.io) stay tracked.",
+      "matchManagers": ["kubernetes"],
+      "matchFileNames": [
+        "project/kustomize/**",
+        "project/*/kustomize/**",
+        "project/argocd/**"
+      ],
+{%- if ci_platform == 'gitlab_saas' %}
+      "matchPackageNames": ["registry.gitlab.com/**"],
+{%- else %}
+      "matchPackageNames": ["registry.*/**", "!registry.k8s.io/**"],
+{%- endif %}
       "enabled": false
     }
   ]
