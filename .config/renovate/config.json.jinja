@@ -104,18 +104,14 @@
       "enabled": false
     },
     {
-      "description": "Deployment manifests: a Deployment may also write the project's own image, built by the project's pipeline and pushed to the platform's registry. The same loop applies, so images of that registry stay off here. Images of every other registry (quay.io, docker.io, ghcr.io) stay tracked.",
+      "description": "Deployment manifests: a Deployment may also write the project's own image, built by the project's pipeline and pushed to the platform's registry (registry.gitlab.com, registry.forge.apps.education.fr). The same loop applies, so images of a registry.* host stay off here, except registry.k8s.io. Images of every other registry (quay.io, docker.io, ghcr.io) stay tracked.",
       "matchManagers": ["kubernetes"],
       "matchFileNames": [
         "project/kustomize/**",
         "project/*/kustomize/**",
         "project/argocd/**"
       ],
-{%- if ci_platform == 'gitlab_saas' %}
-      "matchPackageNames": ["registry.gitlab.com/**"],
-{%- else %}
       "matchPackageNames": ["registry.*/**", "!registry.k8s.io/**"],
-{%- endif %}
       "enabled": false
     }
   ]
