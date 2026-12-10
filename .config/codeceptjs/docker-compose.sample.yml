@@ -11,6 +11,10 @@ services:
     environment:
       - FORCE_COLOR=1
       - TERM=xterm-256color
+      # Forwarded so `TASK_E2E_UPDATE_BASELINES=1 task project:test:e2e` reaches the
+      # container; CI keeps the storyboard engine's refusal of that mode in CI.
+      - TASK_E2E_UPDATE_BASELINES=${TASK_E2E_UPDATE_BASELINES:-}
+      - CI=${CI:-}
     command: sleep infinity
     profiles: ["test"]
     # Drop NET_RAW capability (safe for most apps, satisfies linter)
