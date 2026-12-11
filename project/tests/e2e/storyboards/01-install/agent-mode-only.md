@@ -130,7 +130,7 @@ git add -A && git commit -q -m "chore: install the AI agent guardrails" && git p
 [![Then GitLab shows the AI agent files beside the README on the main branch, and nothing else](../../screenshots/base/01-install/agent-mode-only/agent-mode-gitlab-after.webp)](../../screenshots/base/01-install/agent-mode-only/agent-mode-gitlab-after.webp)
 
 The same GitLab page as the first card. The table now lists .agents, .claude/skills, AGENTS.md and CLAUDE.md on the commit "chore: install the AI agent guardrails", and README.md is still on "Initial commit".
-The Files panel opens .agents and its skills: fifteen of them, each a folder with its instructions. The .claude/skills row is where the AI tools that only look there find the same skills.
+The Files panel opens .agents and its skills: sixteen of them, each a folder with its instructions. The .claude/skills row is where the AI tools that only look there find the same skills.
 
 </td>
 </tr>
