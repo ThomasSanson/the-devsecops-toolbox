@@ -65,7 +65,8 @@ const IMAGE = 'alpine:3.20'
 const COMPOSE = `docker compose -p acme-tags -f ${STAND_IN}`
 const REGEX = String.raw`^(?![\s\S]*\s@slow(?=\s|$))`
 const REGEX_RUN = `task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="${COMPOSE}" TASK_CODECEPTJS_TESTS_PATH_HOST=project/tests/e2e -- --shard 2/3 --grep '${REGEX}'`
-const GOT = "grep '^codeceptjs got'"
+// -o, not ^: a line Task prints with no newline must not hide the first word.
+const GOT = "grep -o 'codeceptjs got: .*'"
 const STAND_IN_COMPOSE = String.raw`services:
   codeceptjs:
     image: ${IMAGE}
@@ -176,6 +177,6 @@ storyboardStep(Then, 'a regular expression after --grep reaches CodeceptJS uncha
   // Twin: the same run, off camera, hands codeceptjs exactly these words.
   const again = sh(`${REGEX_RUN} 2>&1`)
   assert.equal(again.status, 0, `Expected the run to pass:\n${again.stdout}${again.stderr}`)
-  const got = again.stdout.split('\n').filter(row => row.startsWith('codeceptjs got: ')).map(row => row.slice('codeceptjs got: '.length))
+  const got = [...again.stdout.matchAll(/codeceptjs got: (.*)/g)].map(m => m[1])
   assert.deepEqual(got, words, `codeceptjs must receive every word unchanged:\n${again.stdout}`)
 })
