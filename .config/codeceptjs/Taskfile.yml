@@ -109,7 +109,8 @@ tasks:
       `task test -- --grep "@tag"` hands its tag to every test runner of the
       run. When no .feature file under TASK_CODECEPTJS_TESTS_PATH_HOST carries
       the tag, CodeceptJS has nothing to run: the task says so and starts
-      nothing, no image and no container.
+      nothing, no image and no container. Every other word, and a --grep
+      regular expression, reaches CodeceptJS unchanged.
     vars:
       _CODECEPTJS_CONFIG: '{{.TASK_CODECEPTJS_CONFIG | default ".config/codeceptjs/codecept.conf.sample.js"}}'
       _CODECEPTJS_TESTS_PATH_HOST: '{{.TASK_CODECEPTJS_TESTS_PATH_HOST | default "."}}'

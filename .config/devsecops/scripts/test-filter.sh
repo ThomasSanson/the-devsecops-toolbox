@@ -13,15 +13,19 @@
 #   This script reads the words given after `--` and prints what one runner
 #   needs:
 #
-#     codeceptjs  --grep @tag, when a .feature file under the tests folder
-#                 carries the tag. Without --grep, the words pass unchanged.
+#     codeceptjs  every word unchanged, --shard and --steps included, quoted
+#                 for the shell of the line that starts CodeceptJS. A --grep
+#                 that is not one tag, a regular expression such as
+#                 '^(?![\s\S]*@slow)', passes unchanged too: CodeceptJS reads
+#                 it.
 #     pytest      -k test_<tag> alone, when a Python file under the tests folder
 #                 defines that test. A Python test carries a tag by its name:
 #                 @date-figee is test_date_figee. Without --grep, nothing.
 #
-#   When no test of that runner carries the tag, it prints SKIP: the runner
-#   has nothing to run, and the caller starts nothing. `tag` prints the tag
-#   alone, for the caller's message.
+#   When the --grep is one tag and no test of that runner carries it, it
+#   prints SKIP: the runner has nothing to run, and the caller starts nothing.
+#   pytest has no word for a regular expression: it prints SKIP for one.
+#   `tag` prints the tag alone, for the caller's message.
 #
 # USAGE:
 #   bash .config/devsecops/scripts/test-filter.sh codeceptjs project/tests/e2e {{.CLI_ARGS}}
@@ -43,8 +47,8 @@ if [ -z "${RUNNER}" ] || [ -z "${TESTS}" ]; then
 fi
 shift 2
 
+words=("$@")
 tag=''
-rest=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
   --grep)
@@ -56,30 +60,47 @@ while [ "$#" -gt 0 ]; do
     shift
     ;;
   *)
-    rest+=("$1")
     shift
     ;;
   esac
 done
 
-# A tag ends where its word ends: @greeting names a scenario tagged
-# @greeting, not one tagged @greeting-text. The tag is matched as a fixed
-# string: its regular-expression characters are escaped.
-quoted="$(printf '%s' "${tag}" | sed 's/[][\.*^$+?(){}|/]/\\&/g')"
+# One tag is @ and a word with no space and no regular-expression character:
+# @date-figee is one, '@smoke|@fast' and '^(?!.*@slow)' are expressions.
+one_tag='^@[^][\.*^$+?(){}|/[:space:]]+$'
 
+# The words, each quoted for the shell when it holds more than letters,
+# digits and @%+=:,./_- : the caller pastes them into a command line.
+quote_words() {
+  local line='' word
+  for word in "$@"; do
+    if [[ "${word}" =~ ^[A-Za-z0-9@%+=:,./_-]+$ ]]; then
+      line+="${word} "
+    else
+      line+="'${word//\'/\'\\\'\'}' "
+    fi
+  done
+  printf '%s\n' "${line% }"
+}
+
+# A tag ends where its word ends: @greeting names a scenario tagged
+# @greeting, not one tagged @greeting-text.
 case "${RUNNER}" in
 codeceptjs)
-  if [ -z "${tag}" ]; then
-    printf '%s\n' "${rest[*]:-}"
-  elif grep -rqE --include='*.feature' "(^|[[:space:]])${quoted}([[:space:]]|\$)" "${TESTS}" 2>/dev/null; then
-    printf -- '--grep %s\n' "${tag}"
-  else
+  if [[ "${tag}" =~ ${one_tag} ]] &&
+    ! grep -rqE --include='*.feature' "(^|[[:space:]])${tag}([[:space:]]|\$)" "${TESTS}" 2>/dev/null; then
     echo SKIP
+  else
+    quote_words "${words[@]}"
   fi
   ;;
 pytest)
   if [ -z "${tag}" ]; then
     echo ''
+    exit 0
+  fi
+  if ! [[ "${tag}" =~ ${one_tag} ]]; then
+    echo SKIP
     exit 0
   fi
   name="test_$(printf '%s' "${tag#@}" | tr -- '-' '_')"
