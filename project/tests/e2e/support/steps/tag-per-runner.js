@@ -56,6 +56,31 @@ const FEATURE_BODY = `Feature: The home page
 `
 
 const RUN = `task test -- --grep "${TAG}"`
+
+// The last card: a regular expression instead of a tag, the way a team splits
+// its suite in lots. An Alpine stand-in for the browser container prints each
+// word its codeceptjs receives, one per line.
+const STAND_IN = 'project/tests/browser/docker-compose.yml'
+const IMAGE = 'alpine:3.20'
+const COMPOSE = `docker compose -p acme-tags -f ${STAND_IN}`
+const REGEX = String.raw`^(?![\s\S]*\s@slow(?=\s|$))`
+const REGEX_RUN = `task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="${COMPOSE}" TASK_CODECEPTJS_TESTS_PATH_HOST=project/tests/e2e -- --shard 2/3 --grep '${REGEX}'`
+const GOT = "grep '^codeceptjs got'"
+const STAND_IN_COMPOSE = String.raw`services:
+  codeceptjs:
+    image: ${IMAGE}
+    command:
+      - sh
+      - -c
+      - |
+        printf '%s\n' '#!/bin/sh' 'printf "codeceptjs got: %s\n" "$$@"' > /usr/local/bin/codeceptjs
+        chmod +x /usr/local/bin/codeceptjs
+        exec sleep infinity
+    healthcheck:
+      test: ["CMD", "test", "-x", "/usr/local/bin/codeceptjs"]
+      interval: 1s
+      retries: 30
+`
 const GATE = `task devsecops:test:check:red-is-real REPORT_DIR=${JUNIT} -- ${TAG}`
 
 let run = null
@@ -63,6 +88,9 @@ let run = null
 After(() => {
   if (!run) return
   if (run.closeTerminal) run.closeTerminal()
+  if (fs.existsSync(path.join(PROJECT, STAND_IN))) {
+    try { execSync(`${COMPOSE} down -v`, { cwd: PROJECT, stdio: 'ignore' }) } catch (_) {}
+  }
   for (const leftover of [PROJECT, `${PROJECT}.gitconfig`]) fs.rmSync(leftover, { recursive: true, force: true })
   run = null
 })
@@ -129,4 +157,25 @@ storyboardStep(Then, 'only that Python test ran, and the toolbox proves its fail
   // pytest writes its colours into the report, as #x1B[...m: the developer
   // reads the check, not the colour codes.
   assert.ok(!/#x1B/i.test(gate.stdout), `Expected the check without colour codes:\n${gate.stdout}`)
+})
+
+storyboardStep(Then, 'a regular expression after --grep reaches CodeceptJS unchanged, with every other word', async () => {
+  // Off camera: the stand-in is written and its image pulled once, so no
+  // download shows on the card.
+  fs.mkdirSync(path.join(PROJECT, path.dirname(STAND_IN)), { recursive: true })
+  fs.writeFileSync(path.join(PROJECT, STAND_IN), STAND_IN_COMPOSE)
+  execSync(`docker pull -q ${IMAGE}`, { stdio: 'ignore' })
+
+  // Every word, as codeceptjs:docker hands it to codeceptjs run.
+  const words = ['run', '--config', '.config/codeceptjs/codecept.conf.sample.js', '--shard', '2/3', '--grep', REGEX]
+  const screen = await card('regex-reaches-codeceptjs', `${REGEX_RUN} 2>&1 | ${GOT}; echo "exit code \${PIPESTATUS[0]}"`)
+  for (const said of [...words.map(word => `codeceptjs got: ${word}`), 'exit code 0']) {
+    assert.ok(screen.includes(said), `Expected "${said}" on screen:\n${screen}`)
+  }
+  assert.ok(!screen.includes('nothing to run'), `CodeceptJS must run, not skip:\n${screen}`)
+  // Twin: the same run, off camera, hands codeceptjs exactly these words.
+  const again = sh(`${REGEX_RUN} 2>&1`)
+  assert.equal(again.status, 0, `Expected the run to pass:\n${again.stdout}${again.stderr}`)
+  const got = again.stdout.split('\n').filter(row => row.startsWith('codeceptjs got: ')).map(row => row.slice('codeceptjs got: '.length))
+  assert.deepEqual(got, words, `codeceptjs must receive every word unchanged:\n${again.stdout}`)
 })
