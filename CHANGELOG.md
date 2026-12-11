@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.1.7 (2026-12-11)
+
+### Fix
+
+- **codeceptjs**: forward TASK_E2E_UPDATE_BASELINES and CI in the sample compose
+
 ## 26.1.6 (2026-12-11)
 
 ### Fix
