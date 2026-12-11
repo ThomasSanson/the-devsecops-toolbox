@@ -54,6 +54,9 @@ const TERMINAL_NOISE_PATTERNS = [
   /^Setting up /,
   /^Processing triggers for /,
   /^debconf: /,
+  // apt-utils prints it only when a package being installed carries debconf
+  // templates, so it comes and goes with the Ubuntu archive.
+  /^Extracting templates from packages: /,
   /^downloading /,
   /^Downloading \S+ \(/,
   /^Installed \d+ packages? in /,
