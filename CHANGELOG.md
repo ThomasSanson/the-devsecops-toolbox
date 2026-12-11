@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 26.1.6 (2026-12-11)
+
+### Fix
+
+- **deps**: resolve the css-what security advisories in the CodeceptJS lockfile
+- **codeceptjs**: keep /app when the container path is the default
+
 ## 26.1.5 (2026-12-10)
 
 ### Fix
