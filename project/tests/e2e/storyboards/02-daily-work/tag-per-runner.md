@@ -5,7 +5,7 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 3 steps · 3 frames
+> 4 steps · 4 frames
 
 **On this page**
 
@@ -70,7 +70,7 @@ task test -- --grep "@date-figee"; echo "exit code $?"
 </th>
 <th width="50%">
 
-
+**4. And a regular expression after --grep reaches CodeceptJS unchanged, with every other word**
 
 </th>
 </tr>
@@ -93,7 +93,18 @@ task devsecops:test:check:red-is-real REPORT_DIR=project/tests/pytest/_output/ju
 </td>
 <td width="50%" valign="top">
 
+[![And a regular expression after --grep reaches CodeceptJS unchanged, with every other word](../../screenshots/base/02-daily-work/tag-per-runner/regex-reaches-codeceptjs.webp)](../../screenshots/base/02-daily-work/tag-per-runner/regex-reaches-codeceptjs.webp)
 
+Some teams split their suite with a regular expression instead of a tag: here every scenario but those tagged @slow, in the second of three lots. A stand-in for the browser container prints each word its codeceptjs receives, one per line. The expression and --shard 2/3 arrive unchanged.
+
+<details>
+<summary>Command</summary>
+
+```shell
+task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="docker compose -p acme-tags -f project/tests/browser/docker-compose.yml" TASK_CODECEPTJS_TESTS_PATH_HOST=project/tests/e2e -- --shard 2/3 --grep '^(?![\s\S]*\s@slow(?=\s|$))' 2>&1 | grep -o 'codeceptjs got: .*'; echo "exit code ${PIPESTATUS[0]}"
+```
+
+</details>
 
 </td>
 </tr>
