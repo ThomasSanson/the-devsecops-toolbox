@@ -34,6 +34,13 @@
   forces its groupName to null) each keep their own. Measured on a generated
   project: ten merge requests cost ten full pipelines per merge on main.
   Proven by the same feature (@renovate-flow).
+
+  The toolbox update takes the next free branch (issue #391). Renovate opens
+  ten branches at most by default, and sorts the waiting updates by
+  prPriority right after vulnerability fixes, then by update type and title.
+  With no priority, the toolbox update waited behind 21 other updates on a
+  real project. Proven by the same feature (@renovate-flow): Renovate opens
+  it first.
 -#}
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
@@ -72,7 +79,8 @@
         ],
         "fileFilters": ["**/*"],
         "executionMode": "branch"
-      }{% if devsecops_automerge %},
+      },
+      "prPriority": 10{% if devsecops_automerge %},
       "automerge": true,
       "platformAutomerge": true,
       "automergeType": "pr",
