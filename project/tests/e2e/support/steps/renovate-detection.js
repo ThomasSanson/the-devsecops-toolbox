@@ -437,6 +437,11 @@ storyboardStep(When, 'Renovate runs on a project generated from an older toolbox
     const failed = (Array.isArray(statuses) ? statuses : []).filter(status => status.status === 'failed').map(status => status.name)
     if (failed.length) throw new Error(`"${mr.title}" carries a failed check: ${failed.join(', ')}`)
   }
+  // Twin: the toolbox update came first. Its rule raises prPriority, so
+  // Renovate opened it before the toml update, the order in which a project
+  // at its branch limit gives out its next free branch.
+  const first = [...story.projectMrs].sort((a, b) => a.iid - b.iid)[0]
+  if (!/devsecops toolbox/i.test(first.title)) throw new Error(`Renovate must open the toolbox update first, it opened "${first.title}" first (!${first.iid})`)
   // Twin: Renovate never even looked the project's own image up.
   if (story.registry.requests.length) throw new Error(`Renovate looked up the project's own image in its deployment manifest: ${story.registry.requests.join(', ')}`)
 })

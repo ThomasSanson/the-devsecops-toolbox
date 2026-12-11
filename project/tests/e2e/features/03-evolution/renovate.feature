@@ -24,6 +24,7 @@ Feature: Dependency updates flow through the framework, not around it
     Given the project deploys its own image, pinned at 0.2.0 in its staging manifest
     # Note: Renovate runs on that project. GitLab's list of open merge requests shows two of them, "update dependency toml to v0.10.2" and "update devsecops toolbox to v1.0.1", and neither carries a red failed check. There is none for node or glab, although the project still pins them old: those tools belong to the toolbox.
     # Note: There is none for the project's own image either, and Renovate never asks the registry about it. A Renovate bump of that image was a fix commit, so it made a release, the release published a new image, and Renovate bumped it again, in a loop. A version reaches staging through a merge request a person opens.
+    # Note: Renovate opened the toolbox update first, as !1, and the toml update second, as !2. The toolbox rule raises prPriority: when a project has fewer free branches than waiting updates, ten by default, the toolbox update gets the next one. Only security fixes come before it.
     # Copy: task renovate TASK_RENOVATE_PLATFORM=gitlab
     When Renovate runs on a project generated from an older toolbox release, it opens only the toolbox update and the toml update
     # Note: The Changes tab of the toolbox update. Renovate ran the toolbox's own update command for it, from the project root and without a shell. The merge request holds what that command changed: the answers file now names release 1.0.1, and node and glab move to the pins release 1.0.1 carries.
@@ -35,7 +36,7 @@ Feature: Dependency updates flow through the framework, not around it
     # Note: nose 1.2.1 has a minor update waiting, to 1.3.7. oauth2client 3.0.0 has a major update waiting, to 4.1.3. A major update is the kind that can break the code.
     # Copy: http://gitlab/<lambda-user>/<project>/-/blob/main/project/requirements.txt
     Given the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies
-    # Note: Renovate runs on the project a second time. GitLab's list of open merge requests shows three: "update dependency oauth2client to v4", "update project dependencies", which holds toml and nose, and "update devsecops toolbox to v1.0.1". The toml merge request of the first run, !1, became the project dependencies one.
+    # Note: Renovate runs on the project a second time. GitLab's list of open merge requests shows three: "update dependency oauth2client to v4", "update project dependencies", which holds toml and nose, and "update devsecops toolbox to v1.0.1". The toml merge request of the first run, !2, became the project dependencies one.
     # Note: The main branch only takes a merge request that sits right on top of it, so each merge makes Renovate rebase every other open one, and each rebase runs a full pipeline again. On a real project, ten merge requests cost ten pipelines of twenty jobs for a single merge. Minor and patch updates rarely break anything, so they ride together. A major update can, so it still comes alone, like the toolbox update.
     # Copy: task renovate TASK_RENOVATE_PLATFORM=gitlab
     When Renovate runs on the project again, the minor and patch updates of toml and nose share one merge request, and the major update of oauth2client gets its own
