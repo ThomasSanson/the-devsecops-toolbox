@@ -91,15 +91,16 @@ If the command you need has no task, **create one** in `project/Taskfile.yml`, f
 
 **Consult the relevant skill file before performing an action in that domain.**
 
-| Skill       | File                                                                 | When to use                                                          |
-|-------------|----------------------------------------------------------------------|----------------------------------------------------------------------|
-| **Build**   | [`.agents/skills/build/SKILL.md`](.agents/skills/build/SKILL.md)     | After Dockerfile changes, dependency updates, or before first deploy |
-| **Code**    | [`.agents/skills/code/SKILL.md`](.agents/skills/code/SKILL.md)       | Running linters, fixing code style, before committing                |
-| **Deploy**  | [`.agents/skills/deploy/SKILL.md`](.agents/skills/deploy/SKILL.md)   | Starting the environment, after pulling changes, before tests        |
-| **Test**    | [`.agents/skills/test/SKILL.md`](.agents/skills/test/SKILL.md)       | Running tests, debugging failures, writing new tests                 |
-| **TDD**     | [`.agents/skills/tdd/SKILL.md`](.agents/skills/tdd/SKILL.md)         | Implementing features, fixing bugs — RED → GREEN → REFACTOR          |
-| **Operate** | [`.agents/skills/operate/SKILL.md`](.agents/skills/operate/SKILL.md) | Stopping services, shell access, database operations                 |
-| **Monitor** | [`.agents/skills/monitor/SKILL.md`](.agents/skills/monitor/SKILL.md) | Investigating failures, checking logs, debugging                     |
+| Skill          | File                                                                                                 | When to use                                                          |
+|----------------|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
+| **Build**      | [`.agents/skills/build/SKILL.md`](.agents/skills/build/SKILL.md)                                     | After Dockerfile changes, dependency updates, or before first deploy |
+| **Code**       | [`.agents/skills/code/SKILL.md`](.agents/skills/code/SKILL.md)                                       | Running linters, fixing code style, before committing                |
+| **Deploy**     | [`.agents/skills/deploy/SKILL.md`](.agents/skills/deploy/SKILL.md)                                   | Starting the environment, after pulling changes, before tests        |
+| **Test**       | [`.agents/skills/test/SKILL.md`](.agents/skills/test/SKILL.md)                                       | Running tests, debugging failures, writing new tests                 |
+| **CodeceptJS** | [`.agents/skills/codeceptjs-fundamentals/SKILL.md`](.agents/skills/codeceptjs-fundamentals/SKILL.md) | Writing, reading or debugging a CodeceptJS test                      |
+| **TDD**        | [`.agents/skills/tdd/SKILL.md`](.agents/skills/tdd/SKILL.md)                                         | Implementing features, fixing bugs — RED → GREEN → REFACTOR          |
+| **Operate**    | [`.agents/skills/operate/SKILL.md`](.agents/skills/operate/SKILL.md)                                 | Stopping services, shell access, database operations                 |
+| **Monitor**    | [`.agents/skills/monitor/SKILL.md`](.agents/skills/monitor/SKILL.md)                                 | Investigating failures, checking logs, debugging                     |
 
 ---
 
