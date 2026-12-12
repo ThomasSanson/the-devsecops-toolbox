@@ -42,5 +42,6 @@ Feature: The Go installer sets up the developer's own shell
     Given a developer with sudo is on a machine without which and without Go
     # Note: The developer runs the Go installer, the same line task dev:setup-environment runs. With sudo it runs again as root, installs Go with apt-get and says where Go lives, then links /usr/local/go there.
     # Note: readlink shows where /usr/local/go points, and ls finds Go's standard library under it, in src/runtime: a tool that sets GOROOT to /usr/local/go builds with the Go that was installed.
+    # Note: apt's own progress lines change from one run to the next, so the card leaves them out.
     # Copy: .config/go/install.sh; echo "exit code: $?"; readlink /usr/local/go; ls -d /usr/local/go/src/runtime
     Then the Go installer links /usr/local/go to the Go it installed, and Go's standard library is there

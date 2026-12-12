@@ -47,6 +47,7 @@ type which go; sudo -n true && echo "sudo works"
 
 The developer runs the Go installer, the same line task dev:setup-environment runs. With sudo it runs again as root, installs Go with apt-get and says where Go lives, then links /usr/local/go there.
 readlink shows where /usr/local/go points, and ls finds Go's standard library under it, in src/runtime: a tool that sets GOROOT to /usr/local/go builds with the Go that was installed.
+apt's own progress lines change from one run to the next, so the card leaves them out.
 
 <details>
 <summary>Command</summary>
