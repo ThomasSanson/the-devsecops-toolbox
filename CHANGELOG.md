@@ -2,6 +2,15 @@
 
 # Changelog
 
+## 26.2.1 (2026-12-12)
+
+### Fix
+
+- **renovate**: keep the generated config the same for every CI platform and restore the update frames
+- **deps**: resolve the css-what stack overflow advisory in the CodeceptJS lockfile
+- **renovate**: split the manifest rule by manager so no folder name leaks into the config
+- **renovate**: let Renovate bump third-party images in deployment manifests
+
 ## 26.2.0 (2026-12-12)
 
 ### Feat
