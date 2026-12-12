@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.2.0 (2026-12-12)
+
+### Feat
+
+- **codeceptjs**: ship a codeceptjs-fundamentals skill for agents
+
 ## 26.1.7 (2026-12-11)
 
 ### Fix
