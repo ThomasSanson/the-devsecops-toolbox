@@ -114,7 +114,7 @@ http://gitlab/<lambda-user>/<project>/-/merge_requests/<iid>/diffs
 <tr>
 <th width="50%">
 
-**4. Given the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies**
+**4. Given the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies, and a rule of the project's own that labels major updates**
 
 </th>
 <th width="50%">
@@ -126,10 +126,11 @@ http://gitlab/<lambda-user>/<project>/-/merge_requests/<iid>/diffs
 <tr>
 <td width="50%" valign="top">
 
-[![Given the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies](../../screenshots/base/03-evolution/renovate-flow/downstream-more-dependencies.webp)](../../screenshots/base/03-evolution/renovate-flow/downstream-more-dependencies.webp)
+[![Given the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies, and a rule of the project's own that labels major updates](../../screenshots/base/03-evolution/renovate-flow/downstream-more-dependencies.webp)](../../screenshots/base/03-evolution/renovate-flow/downstream-more-dependencies.webp)
 
 Off camera, the developer pushes one more commit to the main branch of the same project. GitLab shows project/requirements.txt: toml is still pinned at 0.10.0, and two dependencies joined it.
 nose 1.2.1 has a minor update waiting, to 1.3.7. oauth2client 3.0.0 has a major update waiting, to 4.1.3. A major update is the kind that can break the code.
+A second commit adds the project's own Renovate rules, in .config/renovate/config.project.json. Their one rule puts the label "major" on every major update. The toolbox never ships that file, so its updates leave it alone, like the project's own words in .config/cspell/config.project.json.
 
 <details>
 <summary>Command</summary>
@@ -145,8 +146,9 @@ http://gitlab/<lambda-user>/<project>/-/blob/main/project/requirements.txt
 
 [![When Renovate runs on the project again, the minor and patch updates of toml and nose share one merge request, and the major update of oauth2client gets its own](../../screenshots/base/03-evolution/renovate-flow/downstream-grouped-merge-requests.webp)](../../screenshots/base/03-evolution/renovate-flow/downstream-grouped-merge-requests.webp)
 
-Renovate runs on the project a second time. GitLab's list of open merge requests shows three: "update dependency oauth2client to v4", "update project dependencies", which holds toml and nose, and "update devsecops toolbox to v1.0.1". The toml merge request of the first run, !2, became the project dependencies one.
+Renovate runs on the project a second time. GitLab's list of open merge requests shows three: "update dependency oauth2client to v4", with the label "major", "update project dependencies", which holds toml and nose, and "update devsecops toolbox to v1.0.1". The toml merge request of the first run, !2, became the project dependencies one.
 The main branch only takes a merge request that sits right on top of it, so each merge makes Renovate rebase every other open one, and each rebase runs a full pipeline again. On a real project, ten merge requests cost ten pipelines of twenty jobs for a single merge. Minor and patch updates rarely break anything, so they ride together. A major update can, so it still comes alone, like the toolbox update.
+Left alone, Renovate only looks for a project's rules at its root, in .github/ and in .gitlab/. The toolbox's config names .config/renovate/config.project.json first, and Renovate's log says it found that file.
 
 <details>
 <summary>Command</summary>

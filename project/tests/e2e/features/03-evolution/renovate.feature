@@ -34,9 +34,11 @@ Feature: Dependency updates flow through the framework, not around it
     # Chapter: A generated project's own minor and patch updates share one merge request
     # Note: Off camera, the developer pushes one more commit to the main branch of the same project. GitLab shows project/requirements.txt: toml is still pinned at 0.10.0, and two dependencies joined it.
     # Note: nose 1.2.1 has a minor update waiting, to 1.3.7. oauth2client 3.0.0 has a major update waiting, to 4.1.3. A major update is the kind that can break the code.
+    # Note: A second commit adds the project's own Renovate rules, in .config/renovate/config.project.json. Their one rule puts the label "major" on every major update. The toolbox never ships that file, so its updates leave it alone, like the project's own words in .config/cspell/config.project.json.
     # Copy: http://gitlab/<lambda-user>/<project>/-/blob/main/project/requirements.txt
-    Given the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies
-    # Note: Renovate runs on the project a second time. GitLab's list of open merge requests shows three: "update dependency oauth2client to v4", "update project dependencies", which holds toml and nose, and "update devsecops toolbox to v1.0.1". The toml merge request of the first run, !2, became the project dependencies one.
+    Given the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies, and a rule of the project's own that labels major updates
+    # Note: Renovate runs on the project a second time. GitLab's list of open merge requests shows three: "update dependency oauth2client to v4", with the label "major", "update project dependencies", which holds toml and nose, and "update devsecops toolbox to v1.0.1". The toml merge request of the first run, !2, became the project dependencies one.
+    # Note: Left alone, Renovate only looks for a project's rules at its root, in .github/ and in .gitlab/. The toolbox's config names .config/renovate/config.project.json first, and Renovate's log says it found that file.
     # Note: The main branch only takes a merge request that sits right on top of it, so each merge makes Renovate rebase every other open one, and each rebase runs a full pipeline again. On a real project, ten merge requests cost ten pipelines of twenty jobs for a single merge. Minor and patch updates rarely break anything, so they ride together. A major update can, so it still comes alone, like the toolbox update.
     # Copy: task renovate TASK_RENOVATE_PLATFORM=gitlab
     When Renovate runs on the project again, the minor and patch updates of toml and nose share one merge request, and the major update of oauth2client gets its own

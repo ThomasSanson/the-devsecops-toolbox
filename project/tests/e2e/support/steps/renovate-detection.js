@@ -83,6 +83,18 @@ const MAJOR = {
   added: ['+oauth2client==4.1.3'],
   removed: ['-oauth2client==3.0.0']
 }
+// The project's own Renovate rules, kept out of the toolbox's config.json the
+// way its own words stay out of cspell's. Renovate only finds this file
+// because the generated config.json names it in configFileNames.
+const PROJECT_RULES = {
+  file: '.config/renovate/config.project.json',
+  label: 'major',
+  found: 'Found .config/renovate/config.project.json config file'
+}
+PROJECT_RULES.content = `${JSON.stringify({
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  packageRules: [{ description: 'A major update can break the code: label it.', matchUpdateTypes: ['major'], labels: [PROJECT_RULES.label] }]
+}, null, 2)}\n`
 // The second run comes minutes after the first, where the scheduled job waits
 // a day: Renovate's limit of two new merge requests an hour would hold the
 // second run's back, or not, depending on the clock.
@@ -471,12 +483,17 @@ storyboardStep(Then, 'the toolbox update brings the newer tool pins with it, and
 // merge request
 // ---------------------------------------------------------------------------
 
-storyboardStep(Given, "the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies", async () => {
+storyboardStep(Given, "the developer adds nose 1.2.1 and oauth2client 3.0.0 to the project's own dependencies, and a rule of the project's own that labels major updates", async () => {
   const { projectName, headers } = story.project
   const pins = [OWN_DEPENDENCY.pin, ...MORE_DEPENDENCIES]
   fs.writeFileSync(path.join(story.projectDir, OWN_DEPENDENCY.file), `${pins.join('\n')}\n`)
   git(story.projectDir, 'add', OWN_DEPENDENCY.file)
   git(story.projectDir, 'commit', '--quiet', '--no-verify', '-m', 'feat: depend on nose and oauth2client')
+  // A commit of its own, so project/requirements.txt keeps its last commit.
+  fs.mkdirSync(path.dirname(path.join(story.projectDir, PROJECT_RULES.file)), { recursive: true })
+  fs.writeFileSync(path.join(story.projectDir, PROJECT_RULES.file), PROJECT_RULES.content)
+  git(story.projectDir, 'add', PROJECT_RULES.file)
+  git(story.projectDir, 'commit', '--quiet', '--no-verify', '-m', 'chore: label major updates in our own Renovate rules')
   story.project.push()
 
   await gitlabFrame(I, 'downstream-more-dependencies', gitlabUrl.file(projectName, 'main', OWN_DEPENDENCY.file), {
@@ -485,6 +502,9 @@ storyboardStep(Given, "the developer adds nose 1.2.1 and oauth2client 3.0.0 to t
   // Twin: the main branch pins the three dependencies.
   const shown = await getRepositoryFile(projectName, OWN_DEPENDENCY.file, 'main', headers)
   if (shown !== `${pins.join('\n')}\n`) throw new Error(`${OWN_DEPENDENCY.file} on the main branch must pin ${pins.join(', ')}:\n${shown}`)
+  // Twin: the main branch holds the project's own rules.
+  const rules = await getRepositoryFile(projectName, PROJECT_RULES.file, 'main', headers)
+  if (rules !== PROJECT_RULES.content) throw new Error(`${PROJECT_RULES.file} on the main branch must hold the project's own rule:\n${rules}`)
 })
 
 // The one update branch Renovate's log gives a dependency.
@@ -517,6 +537,14 @@ storyboardStep(When, 'Renovate runs on the project again, the minor and patch up
   story.majorMr = mrs.find(mr => mr.title === MAJOR.title)
   if (story.groupMr.source_branch !== group) throw new Error(`"${GROUP.title}" must come from ${group}, it comes from ${story.groupMr.source_branch}`)
   if (story.majorMr.source_branch !== major) throw new Error(`"${MAJOR.title}" must come from ${major}, it comes from ${story.majorMr.source_branch}`)
+
+  // Twins: Renovate read the project's own rules, which it never finds under
+  // .config/ by itself, and applied them: only the major update gets the label.
+  if (!entries.some(entry => entry.msg === PROJECT_RULES.found)) throw new Error(`Renovate's log must say "${PROJECT_RULES.found}": the generated config.json names that file in configFileNames`)
+  for (const mr of mrs) {
+    const expected = mr.title === MAJOR.title ? [PROJECT_RULES.label] : []
+    assertSameList(`Labels of "${mr.title}"`, mr.labels, expected)
+  }
 })
 
 // Twins of a merge request on project/requirements.txt: that file only, and
