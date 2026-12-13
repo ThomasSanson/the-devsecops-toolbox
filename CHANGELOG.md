@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.2.4 (2026-12-13)
+
+### Fix
+
+- **renovate**: give the toolbox update priority in generated projects
+
 ## 26.2.3 (2026-12-13)
 
 ### Fix
