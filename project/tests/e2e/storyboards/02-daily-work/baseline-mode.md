@@ -1,11 +1,11 @@
-# The toolbox checks the test really failed first, instead of taking anyone's word for it
+# Only an explicit local request may replace an image reference
 
-**Scenario:** Only an explicit local request may replace an image reference
+**Feature:** The toolbox checks the test really failed first, instead of taking anyone's word for it
 
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 5 steps · 5 frames
+> 6 steps · 6 frames
 
 **On this page**
 
@@ -44,14 +44,7 @@ A throwaway copy of the toolbox holds that reference twice, once for each of the
 Each card types the same line with another setting. First, what task project:test:e2e would hand to its test container: with the flag set to 0, the bare command, so the test never sees the flag.
 Then the test itself, run with the 0 anyway. Both checks fail on "Visual mismatch", the run exits with the code 1, and git status prints nothing: both references are untouched. No flag at all gives the same result.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_E2E_UPDATE_BASELINES=0 task --dry project:test:e2e 2>&1 | grep -o "exec -T.* codeceptjs node"; TASK_E2E_UPDATE_BASELINES=0 codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "mismatch|forbidden|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
-```
-
-</details>
+`TASK_E2E_UPDATE_BASELINES=0 task --dry project:test:e2e 2>&1 | grep -o "exec -T.* codeceptjs node"; TASK_E2E_UPDATE_BASELINES=0 codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "mismatch|forbidden|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots`
 
 </td>
 </tr>
@@ -66,7 +59,7 @@ TASK_E2E_UPDATE_BASELINES=0 task --dry project:test:e2e 2>&1 | grep -o "exec -T.
 </th>
 <th width="50%">
 
-
+**4. And a deleted reference makes its check fail, and no check writes a new one**
 
 </th>
 </tr>
@@ -78,19 +71,17 @@ TASK_E2E_UPDATE_BASELINES=0 task --dry project:test:e2e 2>&1 | grep -o "exec -T.
 Same line, as a CI job would run it, with the flag set to 1. The task hands the flag over together with CI\=true, so the test knows where it runs.
 Both checks refuse at once, "TASK\_E2E\_UPDATE\_BASELINES is forbidden in CI", and git sees no change. In CI, a visual difference can only fail the run.
 
-<details>
-<summary>Command</summary>
-
-```shell
-CI=true TASK_E2E_UPDATE_BASELINES=1 task --dry project:test:e2e 2>&1 | grep -o "exec -T.* codeceptjs node"; CI=true TASK_E2E_UPDATE_BASELINES=1 codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "mismatch|forbidden|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
-```
-
-</details>
+`CI=true TASK_E2E_UPDATE_BASELINES=1 task --dry project:test:e2e 2>&1 | grep -o "exec -T.* codeceptjs node"; CI=true TASK_E2E_UPDATE_BASELINES=1 codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "mismatch|forbidden|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots`
 
 </td>
 <td width="50%" valign="top">
 
+[![And a deleted reference makes its check fail, and no check writes a new one](../../screenshots/base/02-daily-work/baseline-mode/baseline-mode-missing.webp)](../../screenshots/base/02-daily-work/baseline-mode/baseline-mode-missing.webp)
 
+The reference of the storyboard check is deleted, then the test runs with no flag. The page check still refuses on "Visual mismatch", and the storyboard check stops on "No baseline image found": a missing reference is an error, never a picture taken on the spot.
+git status lists the deleted reference and nothing else: no check wrote a reference of its own. The reference is put back before the next card.
+
+`rm project/tests/e2e/screenshots/base/baseline-probe/storyboard.webp; codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "No baseline|mismatch|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots`
 
 </td>
 </tr>
@@ -104,12 +95,12 @@ CI=true TASK_E2E_UPDATE_BASELINES=1 task --dry project:test:e2e 2>&1 | grep -o "
 <tr>
 <th width="50%">
 
-**4. When the flag is exactly 1 on the developer's machine, both references are rewritten with the captured pixels**
+**5. When the flag is exactly 1 on the developer's machine, both references are rewritten with the captured pixels**
 
 </th>
 <th width="50%">
 
-**5. Then the merge request shows each old reference next to its new pixels, for a reviewer to accept**
+**6. Then the merge request shows each old reference next to its new pixels, for a reviewer to accept**
 
 </th>
 </tr>
@@ -121,14 +112,7 @@ CI=true TASK_E2E_UPDATE_BASELINES=1 task --dry project:test:e2e 2>&1 | grep -o "
 Same line on the developer's machine, with the flag set to 1. The task hands the flag over, and both checks pass: each one wrote the captured page over its reference.
 git status now lists the two references as modified. Nothing is accepted yet: someone still has to look at them.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_E2E_UPDATE_BASELINES=1 task --dry project:test:e2e 2>&1 | grep -o "exec -T.* codeceptjs node"; TASK_E2E_UPDATE_BASELINES=1 codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "mismatch|forbidden|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
-```
-
-</details>
+`TASK_E2E_UPDATE_BASELINES=1 task --dry project:test:e2e 2>&1 | grep -o "exec -T.* codeceptjs node"; TASK_E2E_UPDATE_BASELINES=1 codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "mismatch|forbidden|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots`
 
 </td>
 <td width="50%" valign="top">
@@ -138,14 +122,7 @@ TASK_E2E_UPDATE_BASELINES=1 task --dry project:test:e2e 2>&1 | grep -o "exec -T.
 The developer commits the two references on a branch and opens a merge request, a change a reviewer accepts or refuses. For each image, GitLab shows the old reference, all blue, next to the new capture with its orange box.
 That is the only road for a new reference: rewritten on a developer's machine, then looked at by a person before it reaches the main branch.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<user>/<project>/-/merge_requests/1/diffs
-```
-
-</details>
+`http://gitlab/<user>/<project>/-/merge_requests/1/diffs`
 
 </td>
 </tr>
@@ -166,6 +143,6 @@ task test -- --grep "@baseline-mode"
 project/tests/e2e/features/02-daily-work/tdd-cycle.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>
