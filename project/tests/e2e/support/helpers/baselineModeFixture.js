@@ -133,6 +133,35 @@ function assertCase (screen, { value, ci }) {
   assert.equal(status.split('\n').filter(Boolean).length, rewrite ? 2 : 0, `git must see ${rewrite ? 'both references rewritten' : 'no change'}:\n${status}`)
 }
 
+// A run without the flag once the storyboard check's reference is gone. The
+// visual helper captures the whole window as the missing reference unless it
+// is told not to (captureBaseline), which made a missing reference pass, or
+// fail on its size for a cropped frame, and left that capture to be committed.
+const MISSING = `${E2E}/screenshots/base/baseline-probe/storyboard.webp`
+
+function missingLine () {
+  return `rm ${MISSING}; ` +
+    `codeceptjs run --features --config ${E2E}/codecept.conf.js --grep @baseline-probe | grep -E "No baseline|mismatch|passed"; ` +
+    `echo "exit code \${PIPESTATUS[0]}"; git status --short ${E2E}/screenshots`
+}
+
+// The twin of the missing-reference card: both checks fail, the storyboard one
+// on its missing file, and the references hold the deleted file and nothing new.
+function assertMissing (screen) {
+  assert.ok(screen.includes('FAIL  | 0 passed, 2 failed') && screen.includes('exit code 1'), `Both checks must fail:\n${screen}`)
+  assert.ok(screen.includes('No baseline image found for: baseline-probe/storyboard'), `The storyboard check must fail on its missing reference:\n${screen}`)
+  assert.equal(screen.split('Visual mismatch: ').length - 1, 1, `The page check must still refuse the difference:\n${screen}`)
+  assert.ok(fs.existsSync(actual('storyboard')), 'The engine did not capture the page for the storyboard check')
+  assert.ok(!fs.existsSync(reference('storyboard')), 'The storyboard check wrote a reference of its own')
+  assert.deepEqual(fs.readFileSync(reference('page')), committed('page'), 'The page check rewrote its reference')
+  const status = execSync(`git status --short ${E2E}/screenshots`, { cwd: ROOT, env: { ...process.env, GIT_CONFIG_GLOBAL: GIT_CONFIG }, encoding: 'utf8' }).trim()
+  assert.equal(status, `D ${MISSING}`, `git must see the deleted reference and nothing else:\n${status}`)
+}
+
+function restoreReferences () {
+  execSync(`git checkout -- ${E2E}/screenshots`, { cwd: ROOT, env: { ...process.env, GIT_CONFIG_GLOBAL: GIT_CONFIG } })
+}
+
 // The rewritten references, committed on their own branch: what the developer
 // pushes for review.
 function commitRewrittenReferences () {
@@ -144,4 +173,4 @@ function removeBaselineFixture () {
   fs.rmSync(GIT_CONFIG, { force: true })
 }
 
-module.exports = { ROOT, GIT_CONFIG, E2E, HELPERS, BRANCH, COMMIT, caseLine, prepareBaselineFixture, assertCase, commitRewrittenReferences, reference, removeBaselineFixture }
+module.exports = { ROOT, GIT_CONFIG, E2E, HELPERS, BRANCH, COMMIT, caseLine, missingLine, prepareBaselineFixture, assertCase, assertMissing, restoreReferences, commitRewrittenReferences, reference, removeBaselineFixture }

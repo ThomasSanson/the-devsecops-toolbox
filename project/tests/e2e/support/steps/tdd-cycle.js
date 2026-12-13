@@ -535,6 +535,13 @@ storyboardStep(Then, 'in CI the flag set to 1 reaches the test with CI set, and 
   await baselineCard('baseline-mode-ci', 'CI=true TASK_E2E_UPDATE_BASELINES=1', '1', true)
 })
 
+storyboardStep(Then, 'a deleted reference makes its check fail, and no check writes a new one', async () => {
+  const screen = await card('baseline-mode-missing', baselineMode.missingLine())
+  baselineMode.assertMissing(screen)
+  // Off camera: the next card starts from the committed references again.
+  baselineMode.restoreReferences()
+})
+
 storyboardStep(When, 'the flag is exactly 1 on the developer\'s machine, both references are rewritten with the captured pixels', async () => {
   await baselineCard('baseline-mode-one', 'TASK_E2E_UPDATE_BASELINES=1', '1', false)
 })

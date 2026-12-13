@@ -109,6 +109,10 @@ Feature: The toolbox checks the test really failed first, instead of taking anyo
     # Note: Both checks refuse at once, "TASK_E2E_UPDATE_BASELINES is forbidden in CI", and git sees no change. In CI, a visual difference can only fail the run.
     # Copy: CI=true TASK_E2E_UPDATE_BASELINES=1 task --dry project:test:e2e 2>&1 | grep -o "exec -T.* codeceptjs node"; CI=true TASK_E2E_UPDATE_BASELINES=1 codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "mismatch|forbidden|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
     And in CI the flag set to 1 reaches the test with CI set, and both checks refuse to rewrite anything
+    # Note: The reference of the storyboard check is deleted, then the test runs with no flag. The page check still refuses on "Visual mismatch", and the storyboard check stops on "No baseline image found": a missing reference is an error, never a picture taken on the spot.
+    # Note: git status lists the deleted reference and nothing else: no check wrote a reference of its own. The reference is put back before the next card.
+    # Copy: rm project/tests/e2e/screenshots/base/baseline-probe/storyboard.webp; codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "No baseline|mismatch|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
+    And a deleted reference makes its check fail, and no check writes a new one
     # Chapter: A developer rewrites the references, a reviewer accepts them
     # Note: Same line on the developer's machine, with the flag set to 1. The task hands the flag over, and both checks pass: each one wrote the captured page over its reference.
     # Note: git status now lists the two references as modified. Nothing is accepted yet: someone still has to look at them.
