@@ -335,6 +335,10 @@ These project-specific tasks will be automatically integrated into the main pipe
 
 A toolbox release normally arrives on its own: Renovate opens a merge request that runs `task copier:update`, and review decides.
 
+Your project's own Renovate rules go in `.config/renovate/config.project.json`, the way your own words go in `.config/cspell/config.project.json`.
+Renovate reads that file on top of the toolbox's rules, and a toolbox update never touches it.
+Never edit `.config/renovate/config.json`: copier takes your lines for a choice of yours and stops bringing the toolbox's new rules.
+
 `task devsecops:update` is the same thing asked for by hand — for a project without
 Renovate, for the day Renovate is broken, or simply to get the release now.
 It applies the release with the answers already stored in
