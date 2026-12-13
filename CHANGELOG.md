@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.2.2 (2026-12-13)
+
+### Fix
+
+- **deps**: update dependency hono to v5
+
 ## 26.2.1 (2026-12-12)
 
 ### Fix
