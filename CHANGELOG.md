@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.2.3 (2026-12-13)
+
+### Fix
+
+- **test**: hand a --grep regular expression to CodeceptJS unchanged
+
 ## 26.2.2 (2026-12-13)
 
 ### Fix
