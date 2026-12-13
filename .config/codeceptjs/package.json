@@ -9,7 +9,7 @@
   "devDependencies": {
     "@codeceptjs/configure": "^1.0.6",
     "@types/node": "^24.10.1",
-    "@digital-commons-official/codeceptjs-storyboard": "3.1.0",
+    "@digital-commons-official/codeceptjs-storyboard": "3.4.0",
     "@digital-commons-official/codeceptjs-visual-helper": "3.1.1",
     "codeceptjs": "4.2.2",
     "js-yaml": "^4.3.2",
