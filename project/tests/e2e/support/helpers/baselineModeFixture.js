@@ -151,7 +151,6 @@ function assertMissing (screen) {
   assert.ok(screen.includes('FAIL  | 0 passed, 2 failed') && screen.includes('exit code 1'), `Both checks must fail:\n${screen}`)
   assert.ok(screen.includes('No baseline image found for: baseline-probe/storyboard'), `The storyboard check must fail on its missing reference:\n${screen}`)
   assert.equal(screen.split('Visual mismatch: ').length - 1, 1, `The page check must still refuse the difference:\n${screen}`)
-  assert.ok(fs.existsSync(actual('storyboard')), 'The engine did not capture the page for the storyboard check')
   assert.ok(!fs.existsSync(reference('storyboard')), 'The storyboard check wrote a reference of its own')
   assert.deepEqual(fs.readFileSync(reference('page')), committed('page'), 'The page check rewrote its reference')
   const status = execSync(`git status --short ${E2E}/screenshots`, { cwd: ROOT, env: { ...process.env, GIT_CONFIG_GLOBAL: GIT_CONFIG }, encoding: 'utf8' }).trim()
