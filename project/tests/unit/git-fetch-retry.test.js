@@ -31,14 +31,28 @@ function git (cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
+// The task runs in a process group of its own: at the deadline the whole group
+// is killed, git with it. Killing task alone would leave git waiting on the
+// silent server with the output pipes open, and the run would never end.
 function run (cmd, args, env, cwd) {
   return new Promise(resolve => {
-    const child = spawn(cmd, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: DEADLINE_MS, killSignal: 'SIGKILL' })
+    const child = spawn(cmd, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
     let out = ''
+    let killed = false
+    const deadline = setTimeout(() => {
+      killed = true
+      try { process.kill(-child.pid, 'SIGKILL') } catch (_) {} // The group is already gone.
+    }, DEADLINE_MS)
     child.stdout.on('data', chunk => { out += chunk })
     child.stderr.on('data', chunk => { out += chunk })
-    child.on('error', error => resolve({ code: -1, out: `${out}${error.message}` }))
-    child.on('close', (code, signal) => resolve({ code, signal, out }))
+    child.on('error', error => {
+      clearTimeout(deadline)
+      resolve({ code: -1, out: `${out}${error.message}` })
+    })
+    child.on('close', (code, signal) => {
+      clearTimeout(deadline)
+      resolve({ code, signal: killed ? 'SIGKILL' : signal, out })
+    })
   })
 }
 
