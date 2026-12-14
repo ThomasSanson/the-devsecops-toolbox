@@ -1035,13 +1035,15 @@ cmd_approve_quiet() {
     '{branch: $branch, commit_message: $msg,
       actions: [{action: $action, file_path: $file, content: $content}]}
       + (if $fresh then {start_branch: $start} else {} end)')"
-  api POST "/projects/${PROJECT_ENC}/repository/commits" --data "${_payload}" >/dev/null || return 1
+  _commit="$(api POST "/projects/${PROJECT_ENC}/repository/commits" --data "${_payload}")" || return 1
 
   if [ -n "${_open}" ]; then
     ensure_approval_thread "${_open}" || return 1
     printf '%s' "${_open}"
     return 0
   fi
+
+  wait_branch_taken_in "$(printf '%s' "${_commit}" | jq -r '.id? // empty' 2>/dev/null || true)"
 
   _desc="$(printf '%s\n' \
     "These paths would become **public**. Read the change to \`${MANIFEST}\`: every added line is a file that leaves this repository at the next release." \
@@ -1069,6 +1071,26 @@ cmd_approve_quiet() {
   ensure_approval_thread "${_mr}" || return 1
 
   printf '%s' "${_mr}"
+}
+
+# GitLab takes a new branch in on a background job. If a merge request from
+# that branch already exists when the job starts, the job adds "restored source
+# branch" to its activity, although nothing was restored. The job records the
+# push event only after it has made that choice: once the event of this commit
+# is there, a merge request opened from the branch cannot get the note. Past a
+# minute the request opens anyway: the note is noise, not a reason to stop.
+wait_branch_taken_in() {
+  [ -n "$1" ] || return 0
+  _taken_try=0
+  while [ "${_taken_try}" -lt 30 ]; do
+    if api GET "/projects/${PROJECT_ENC}/events?action=pushed&per_page=100" 2>/dev/null |
+      jq -e --arg ref "${APPROVAL_BRANCH}" --arg sha "$1" \
+        'type == "array" and any(.[]; .push_data.ref == $ref and .push_data.commit_to == $sha)' >/dev/null 2>&1; then
+      return 0
+    fi
+    _taken_try=$((_taken_try + 1))
+    sleep 2
+  done
 }
 
 # The question names the exact manifest blob. Refreshing an approval request
