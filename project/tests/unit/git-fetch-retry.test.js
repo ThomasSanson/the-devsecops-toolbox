@@ -62,7 +62,7 @@ function startServer (silentConnections, root) {
   const sockets = []
   const server = http.createServer((request, response) => {
     if (request.socket.silent) return
-    const file = path.join(root, decodeURIComponent(new URL(request.url, 'http://localhost').pathname))
+    const file = path.join(root, decodeURIComponent(new URL(request.url, 'http://localhost').pathname)) // DevSkim: ignore DS162092,DS137138 -- Only parses the path the test's own stand-in server received.
     if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       response.writeHead(404)
       response.end()
@@ -75,7 +75,7 @@ function startServer (silentConnections, root) {
     sockets.push(socket)
     socket.silent = sockets.length <= silentConnections
   })
-  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ // DevSkim: ignore DS162092 -- The test's own stand-in gitlab.com on loopback.
     url: `http://127.0.0.1:${server.address().port}/project.git`,
     connections: () => sockets.length,
     close: () => {
