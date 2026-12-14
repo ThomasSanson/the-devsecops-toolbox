@@ -536,9 +536,15 @@ storyboardStep(Then, 'in CI the flag set to 1 reaches the test with CI set, and 
 })
 
 storyboardStep(Then, 'a deleted reference makes its check fail, and no check writes a new one', async () => {
-  const screen = await card('baseline-mode-missing', baselineMode.missingLine())
-  baselineMode.assertMissing(screen)
+  const screen = await card('baseline-mode-missing', baselineMode.missingLine('storyboard'))
+  baselineMode.assertMissing(screen, 'storyboard')
   // Off camera: the next card starts from the committed references again.
+  baselineMode.restoreReferences()
+})
+
+storyboardStep(Then, 'a deleted page reference makes the page check fail too, and no check writes a new one', async () => {
+  const screen = await card('baseline-mode-missing-page', baselineMode.missingLine('page'))
+  baselineMode.assertMissing(screen, 'page')
   baselineMode.restoreReferences()
 })
 

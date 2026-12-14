@@ -113,6 +113,10 @@ Feature: The toolbox checks the test really failed first, instead of taking anyo
     # Note: git status lists the deleted reference and nothing else: no check wrote a reference of its own. The reference is put back before the next card.
     # Copy: rm project/tests/e2e/screenshots/base/baseline-probe/storyboard.webp; codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "No baseline|mismatch|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
     And a deleted reference makes its check fail, and no check writes a new one
+    # Note: The same line, with the reference of the page check deleted this time. The page check stops on "No baseline image found" too, and the storyboard check refuses on "Visual mismatch".
+    # Note: git status lists the deleted page reference and nothing else: the page check no longer saves a screenshot of the window in its place. The reference is put back before the next card.
+    # Copy: rm project/tests/e2e/screenshots/base/baseline-probe/page.webp; codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "No baseline|mismatch|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
+    And a deleted page reference makes the page check fail too, and no check writes a new one
     # Chapter: A developer rewrites the references, a reviewer accepts them
     # Note: Same line on the developer's machine, with the flag set to 1. The task hands the flag over, and both checks pass: each one wrote the captured page over its reference.
     # Note: git status now lists the two references as modified. Nothing is accepted yet: someone still has to look at them.
