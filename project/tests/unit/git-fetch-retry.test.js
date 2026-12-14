@@ -39,10 +39,11 @@ function run (cmd, args, env, cwd) {
     const child = spawn(cmd, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
     let out = ''
     let killed = false
-    const deadline = setTimeout(() => {
+    const killGroup = () => {
       killed = true
       try { process.kill(-child.pid, 'SIGKILL') } catch (_) {} // The group is already gone.
-    }, DEADLINE_MS)
+    }
+    const deadline = setTimeout(killGroup, DEADLINE_MS)
     child.stdout.on('data', chunk => { out += chunk })
     child.stderr.on('data', chunk => { out += chunk })
     child.on('error', error => {
