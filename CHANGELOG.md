@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.3.0 (2026-12-14)
+
+### Feat
+
+- **renovate**: read a project's own rules from .config/renovate/config.project.json
+
 ## 26.2.5 (2026-12-14)
 
 ### Fix
