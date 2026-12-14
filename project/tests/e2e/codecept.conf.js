@@ -57,7 +57,12 @@ exports.config = {
       diffDir: './screenshots/diff/',
       actualDir: './_output/',
       tolerance: 0,
-      threshold: 0.1
+      threshold: 0.1,
+      // A missing reference fails on "No baseline image found". The helper's
+      // default, 'missing', saved a screenshot of the window as the reference
+      // and compared the page with it. A new reference comes only from
+      // TASK_E2E_UPDATE_BASELINES=1 (support/helpers/pageVisual.js).
+      captureBaseline: false
     },
     REST: {
       endpoint: 'http://gitlab:80' // DevSkim: ignore DS137138 -- Isolated test GitLab; never a deployed application endpoint.
