@@ -9,6 +9,9 @@ vars:
   TASK_DEV_INIT_GIT_SERVER_HOST: '{{.TASK_DEV_INIT_GIT_SERVER_HOST | default ""}}'
   TASK_DEV_INIT_GIT_USER_NAME: '{{.TASK_DEV_INIT_GIT_USER_NAME | default ""}}'
   TASK_DEV_INIT_GIT_USER_EMAIL: '{{.TASK_DEV_INIT_GIT_USER_EMAIL | default ""}}'
+  # Git fetch: how many tries, and how many seconds each try may wait (issue #400)
+  TASK_DEV_GIT_FETCH_ATTEMPTS: '{{.TASK_DEV_GIT_FETCH_ATTEMPTS | default "3"}}'
+  TASK_DEV_GIT_FETCH_TIMEOUT: '{{.TASK_DEV_GIT_FETCH_TIMEOUT | default "20"}}'
 
 tasks:
   init:ci:
@@ -214,11 +217,40 @@ tasks:
         silent: true
 
   fetch-git-data:
-    internal: true
-    desc: 📥 Fetch all git data including tags
+    desc: 📥 Fetch all git data including tags, trying again when the server does not answer
+    summary: |
+      ℹ️ Description:
+        Fetches the branches and tags of every remote with `git fetch --all --tags`.
+        A connection the server never answers used to hold the fetch about
+        2 minutes, then fail the CI job (issue #400). A new connection takes
+        another port, so often another path, and a second try goes through.
+
+      🔄 Execution:
+        Each try stops after TASK_DEV_GIT_FETCH_TIMEOUT seconds (default 20), and
+        each failed try prints one line. After TASK_DEV_GIT_FETCH_ATTEMPTS failed
+        tries (default 3) the task fails. Without timeout or gtimeout (macOS
+        without Homebrew's coreutils), the tries have no time limit.
     cmds:
       - cmd: echo "🔄 Starting git data fetch"
         silent: true
-      - git fetch --all && git fetch --tags && git fetch origin --tags
+      - cmd: |
+          limit=""
+          for limiter in timeout gtimeout; do
+            if command -v "${limiter}" >/dev/null 2>&1; then
+              limit="${limiter} {{.TASK_DEV_GIT_FETCH_TIMEOUT}}"
+              break
+            fi
+          done
+          attempt=1
+          while :; do
+            ${limit} git fetch --all --tags && break
+            status=$?
+            echo "⚠️ Git data fetch attempt ${attempt}/{{.TASK_DEV_GIT_FETCH_ATTEMPTS}} failed with exit code ${status} (124: no answer within {{.TASK_DEV_GIT_FETCH_TIMEOUT}} s)" >&2
+            if [ "${attempt}" -ge "{{.TASK_DEV_GIT_FETCH_ATTEMPTS}}" ]; then
+              exit "${status}"
+            fi
+            attempt=$((attempt + 1))
+          done
+        silent: true
       - cmd: echo "🎉 Git data fetch completed successfully"
         silent: true
