@@ -5,7 +5,7 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 6 steps · 6 frames
+> 7 steps · 7 frames
 
 **On this page**
 
@@ -87,6 +87,38 @@ git status lists the deleted reference and nothing else: no check wrote a refere
 </tr>
 </table>
 
+<table width="100%">
+<tr>
+<th width="50%">
+
+**5. And a deleted page reference makes the page check fail too, and no check writes a new one**
+
+</th>
+<th width="50%">
+
+
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![And a deleted page reference makes the page check fail too, and no check writes a new one](../../screenshots/base/02-daily-work/baseline-mode/baseline-mode-missing-page.webp)](../../screenshots/base/02-daily-work/baseline-mode/baseline-mode-missing-page.webp)
+
+The same line, with the reference of the page check deleted this time. The page check stops on "No baseline image found" too, and the storyboard check refuses on "Visual mismatch".
+git status lists the deleted page reference and nothing else: the page check no longer saves a screenshot of the window in its place. The reference is put back before the next card.
+
+`rm project/tests/e2e/screenshots/base/baseline-probe/page.webp; codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "No baseline|mismatch|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots`
+
+</td>
+<td width="50%" valign="top">
+
+
+
+</td>
+</tr>
+</table>
+
 <a name="storyboard-chapter-2"></a>
 
 ## A developer rewrites the references, a reviewer accepts them
@@ -95,12 +127,12 @@ git status lists the deleted reference and nothing else: no check wrote a refere
 <tr>
 <th width="50%">
 
-**5. When the flag is exactly 1 on the developer's machine, both references are rewritten with the captured pixels**
+**6. When the flag is exactly 1 on the developer's machine, both references are rewritten with the captured pixels**
 
 </th>
 <th width="50%">
 
-**6. Then the merge request shows each old reference next to its new pixels, for a reviewer to accept**
+**7. Then the merge request shows each old reference next to its new pixels, for a reviewer to accept**
 
 </th>
 </tr>
