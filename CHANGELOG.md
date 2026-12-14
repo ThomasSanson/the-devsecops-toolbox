@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.3.1 (2026-12-14)
+
+### Fix
+
+- **dev**: retry the git fetch of the CI init when gitlab.com doesn't answer
+
 ## 26.3.0 (2026-12-14)
 
 ### Feat
