@@ -120,6 +120,7 @@ exports.config = {
       './support/steps/copier-answers.js',
       './support/steps/megalinter-base-render.js',
       './support/steps/glab-busy-gitlab.js',
+      './support/steps/git-fetch-retry.js',
       './support/steps/macos-tools.js'
     ]
   },

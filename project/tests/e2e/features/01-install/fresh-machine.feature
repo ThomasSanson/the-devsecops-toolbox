@@ -100,3 +100,18 @@ Feature: Trusting the installer on a fresh machine
     # Note: Before issue #375, the installer read the version from inside the project and waited on the stalled GitLab like the card above. Versions and glab's build commit show as X.Y.Z and <commit>.
     # Copy: task glab:install
     Then the glab installer prints glab's version within 15 seconds, without asking the stalled GitLab
+
+  # Every CI job starts with task dev:init:ci, whose last step fetches the
+  # branches and tags. On 14/12/2026 the network between the runners and
+  # gitlab.com dropped some connections: each dropped fetch waited about
+  # 132 s, then failed its job (issue #400). A new connection takes another
+  # port, so often another path: the fetch now tries again, 3 times at most,
+  # each try bounded at 20 s. One terminal, one card.
+  @git-fetch-retry
+  Scenario: When gitlab.com leaves a fetch unanswered, the fetch tries again and gets the branches and tags
+    # Note: A copy of the toolbox whose remote stands in for gitlab.com, at localhost:7724. It accepts the first connection and never answers it, then serves the repository, with its main branch and the tag 1.0.0.
+    Given a project whose gitlab.com leaves the first connection unanswered
+    # Note: The developer runs the fetch of the CI init. The first try gets no answer and stops after 2 seconds here, 20 in CI, with the exit code 124 and one line that says so. The second try fetches main and 1.0.0, and the task ends on its success line.
+    # Note: Before issue #400, the fetch waited on that first connection until the system gave up, about 2 minutes on the CI runners, then failed the job.
+    # Copy: task dev:fetch-git-data
+    Then task dev:fetch-git-data says the first try got no answer, and the second fetches the branches and tags
