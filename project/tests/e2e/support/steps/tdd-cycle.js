@@ -783,6 +783,48 @@ storyboardStep(Then, "the generated project's own check accepts that failure as 
   execSync(GATE, { cwd: GENERATED, env: generated.env, stdio: 'pipe' })
 })
 
+// A page check in the same project, compared with a reference image nobody
+// has taken yet. Left to the visual helper's default, the copied sample would
+// save a screenshot of the page as that reference and pass.
+const PAGE_TAG = '@home-page'
+const PAGE_FEATURE = `${APP}/features/home.feature`
+const PAGE_REFERENCE = `${APP}/screenshots/base/home.webp`
+const PAGE_RUN = `codeceptjs run --config ${APP}/codecept.conf.js --grep ${PAGE_TAG}`
+const PAGE_SEEN = `${PAGE_RUN} | grep -E "No baseline|passed"; echo "exit code \${PIPESTATUS[0]}"; git status --short --untracked-files=all ${APP}/screenshots`
+const PAGE_FEATURE_BODY = `Feature: A project with a home page
+  ${PAGE_TAG}
+  Scenario: the home page looks like its reference image
+    Then the home page matches its reference image
+`
+const PAGE_STEPS_BODY = `
+const { I } = inject()
+
+Then('the home page matches its reference image', async () => {
+  await I.amOnPage('data:text/html,<h1>Home</h1>')
+  await I.assertVisualMatch('home')
+})
+`
+
+storyboardStep(Then, 'a page check with no reference image fails, and only the update mode outside CI writes one', async () => {
+  fs.writeFileSync(path.join(GENERATED, PAGE_FEATURE), PAGE_FEATURE_BODY)
+  fs.writeFileSync(path.join(GENERATED, APP_STEPS), APP_STEPS_BODY.replace('/* global Then */', '/* global Then, inject */') + PAGE_STEPS_BODY)
+  const screen = await card('generated-project-page-check', `${PAGE_SEEN}; TASK_E2E_UPDATE_BASELINES=1 ${PAGE_SEEN}`)
+  assert.deepEqual(verdicts(screen), ['exit code 1', 'exit code 0'], `The check must fail, then pass in the update mode:\n${screen}`)
+  const failed = screen.indexOf('No baseline image found for: home')
+  const passed = screen.indexOf('OK  | 1 passed')
+  const written = screen.indexOf(`?? ${PAGE_REFERENCE}`)
+  assert.ok(failed !== -1 && failed < passed, `The first run must fail on its missing reference:\n${screen}`)
+  assert.ok(written > passed && screen.split(`?? ${PAGE_REFERENCE}`).length === 2, `git must see the reference only after the update run:\n${screen}`)
+  assert.ok(fs.existsSync(path.join(GENERATED, PAGE_REFERENCE)), 'The update run must write the reference')
+
+  // Off camera: CI set, the flag writes nothing and the check fails again.
+  fs.rmSync(path.join(GENERATED, PAGE_REFERENCE))
+  const ci = spawnSync('bash', ['-c', `${PAGE_RUN} 2>&1`], { cwd: GENERATED, env: { ...generated.env, CI: 'true', TASK_E2E_UPDATE_BASELINES: '1' }, encoding: 'utf8', timeout: 600000 })
+  assert.notEqual(ci.status, 0, `In CI the update run must fail:\n${ci.stdout}`)
+  assert.ok(ci.stdout.includes('No baseline image found for: home'), `In CI the check must fail on its missing reference:\n${ci.stdout}`)
+  assert.ok(!fs.existsSync(path.join(GENERATED, PAGE_REFERENCE)), 'In CI the flag wrote a reference')
+})
+
 // ===========================================================================
 // @red-is-real-any-suite: the same proof, for a suite kept in project/tests/e2e.
 // ===========================================================================

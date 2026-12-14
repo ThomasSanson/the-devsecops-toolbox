@@ -19,6 +19,12 @@ Feature: The toolbox checks the test really failed first, instead of taking anyo
     # Note: It finds the report there and accepts the failure: "The failure is real", and it quotes the check that failed.
     # Copy: task devsecops:test:check:red-is-real -- @greeting
     Then the generated project's own check accepts that failure as proof
+    # Chapter: A page check fails first too
+    # Note: The developer adds a page check to the same project: it opens a page and compares it with home.webp, a reference image nobody has taken yet.
+    # Note: Run with the copied sample, the check fails on "No baseline image found for: home", and git status lists no new file. Run again with TASK_E2E_UPDATE_BASELINES=1, it passes and writes home.webp under screenshots/base, for a person to look at before the commit.
+    # Note: Off camera, the same update run with CI set fails like the first one: in CI, the flag never writes a reference.
+    # Copy: codeceptjs run --config project/tests/application/codecept.conf.js --grep @home-page | grep -E "No baseline|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short --untracked-files=all project/tests/application/screenshots; TASK_E2E_UPDATE_BASELINES=1 codeceptjs run --config project/tests/application/codecept.conf.js --grep @home-page | grep -E "No baseline|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short --untracked-files=all project/tests/application/screenshots
+    Then a page check with no reference image fails, and only the update mode outside CI writes one
 
   @red-is-real-any-suite
   Scenario: The check finds the report of a suite kept in project/tests/e2e on its own
