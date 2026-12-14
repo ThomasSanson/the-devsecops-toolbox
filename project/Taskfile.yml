@@ -166,6 +166,17 @@ tasks:
         --test-reporter-destination=tmp/glab-tests/results-glab-install.xml
         project/tests/unit/glab-install.test.js
 
+  project:test:git:fetch-retry:
+    desc: Verify the CI init retries a git fetch that gitlab.com leaves unanswered, three bounded tries at most
+    cmds:
+      - rm -rf tmp/git-fetch-tests
+      - mkdir -p tmp/git-fetch-tests
+      - >-
+        node --test --test-reporter=spec --test-reporter=junit
+        --test-reporter-destination=stdout
+        --test-reporter-destination=tmp/git-fetch-tests/results-git-fetch-retry.xml
+        project/tests/unit/git-fetch-retry.test.js
+
   project:build:gitlab:
     desc: Build tests component (gitlab)
     cmds:
