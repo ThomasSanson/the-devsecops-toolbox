@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.2.5 (2026-12-14)
+
+### Fix
+
+- **deps**: update codeceptjs-storyboard to 3.4.0
+
 ## 26.2.4 (2026-12-13)
 
 ### Fix
