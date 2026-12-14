@@ -33,7 +33,13 @@ exports.config = {
       diffDir: './screenshots/diff/',
       actualDir: './_output/',
       tolerance: 0,
-      threshold: 0.1
+      threshold: 0.1,
+      // A missing reference image fails the check. Only the update mode, on a
+      // developer's machine, may take one: TASK_E2E_UPDATE_BASELINES=1 writes
+      // it for a person to inspect before the commit. Left to the helper's
+      // default ('missing'), the check saves a screenshot of the page as its
+      // own reference and passes, in CI too.
+      captureBaseline: process.env.TASK_E2E_UPDATE_BASELINES === '1' && !process.env.CI ? 'missing' : false
     }
   },
   hooks: [],
