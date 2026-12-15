@@ -23,6 +23,10 @@ RUN curl -LsSf --retry 8 --retry-all-errors --retry-delay 5 --connect-timeout 15
     /usr/local/bin/uv python install 3.14 && \
     /usr/local/bin/uvx --python 3.14 --from copier==9.14.3 copier --version
 
+# apt-get update fails when one of Ubuntu's package servers is in the middle of
+# an update. This script runs it again, 5 times at most, 10 s apart.
+COPY .config/apt/update.sh /tmp/apt-update.sh
+
 # Install Docker CLI + Compose plugin so the runner can orchestrate ttyd
 # containers from inside the test container via the mounted docker socket.
 # The Playwright base image is Ubuntu, so we pull from the Ubuntu channel.
@@ -41,11 +45,11 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu ${UBUNTU_CODENAME} stable" \
       > /etc/apt/sources.list.d/docker.list && \
     rm -f /etc/apt/sources.list.d/nodesource.list && \
-    apt-get update -qq && \
+    sh /tmp/apt-update.sh && \
     apt-get install -y -qq --no-install-recommends \
       docker-ce-cli docker-compose-plugin \
       ca-certificates curl git golang-go jq pipx python3 unzip wget xz-utils && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* /tmp/apt-update.sh
 # The extra packages are the union of everything the .config/*/install.sh
 # scripts may apt-install: dev:setup-environment runs INSIDE this runner for
 # the init-effects scenarios, and when two workers hit a missing apt package

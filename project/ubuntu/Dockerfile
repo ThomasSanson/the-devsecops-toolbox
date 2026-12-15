@@ -7,6 +7,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG BOOTSTRAP_USER=bootstrap
 
+# apt-get update fails when one of Ubuntu's package servers is in the middle of
+# an update. This script runs it again, 5 times at most, 10 s apart.
+COPY .config/apt/update.sh /tmp/apt-update.sh
+
 # 1. Only essential packages (what a dev would already have)
 #    zsh is there for @go-install-zsh, whose developer has it as login shell.
 #    Installed by that scenario, it failed whenever Ubuntu's package server was
@@ -15,9 +19,9 @@ ARG BOOTSTRAP_USER=bootstrap
 #    instead of failing immediately when a hook still holds the lock.
 # hadolint ignore=DL3008
 RUN echo 'DPkg::Lock::Timeout "120";' > /etc/apt/apt.conf.d/99lock-timeout && \
-    apt-get update -qq && \
+    sh /tmp/apt-update.sh && \
     apt-get install -y -qq --no-install-recommends sudo curl ca-certificates git jq unzip xz-utils gnupg tree zsh && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* /tmp/apt-update.sh
 
 # 2. Bootstrap user with passwordless sudo
 RUN useradd -m -s /bin/bash ${BOOTSTRAP_USER} && \
