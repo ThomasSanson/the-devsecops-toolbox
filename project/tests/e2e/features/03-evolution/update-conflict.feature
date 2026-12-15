@@ -35,7 +35,7 @@ Feature: A toolbox release changes a line I edited myself, and the update merge 
     # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/1/diffs
     Then GitLab now holds an update merge request showing both image lines as a conflict
     # Note: On the update branch, the developer replaces the whole conflict with one line, their hardening on the new release (1.0.1-hardened), then commits and pushes it.
-    # Note: The same tab now shows one plain change, from 1.0.0-hardened to 1.0.1-hardened, with no marker left. Commits counts 2, the update and the fix, ready for review.
+    # Note: The same tab now shows one plain change, from 1.0.0-hardened to 1.0.1-hardened, with no marker left. The reviewer picked .gitlab-ci.yml in the file list: it counts +1 -1, where the conflict counted +4 -0. With the answers file, the tab counts 2 files, +2 -2. Commits counts 2, the update and the fix, ready for review.
     # Copy: sed -i '/^<<<<<<< /,/^>>>>>>> /c image: registry.gitlab.com/digital-commons/devsecops/the-devsecops-toolbox:1.0.1-hardened' .gitlab-ci.yml && git commit -qam "ci: keep our hardened image on 1.0.1" && git push -q
     And once the developer fixes that line on the update branch, the merge request carries their hardened tag on the new release
 

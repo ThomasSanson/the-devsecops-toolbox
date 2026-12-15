@@ -21,6 +21,7 @@ const { I, GitLabUserPage } = inject()
 const { execInContainerAsUser } = require('../helpers/docker')
 const {
   BASE_URL,
+  projectPath,
   encodedProjectPath,
   getRootHeaders,
   createProject,
@@ -94,10 +95,30 @@ async function mainTitle () {
   return (await listCommits(state.project, 'main', await getRootHeaders()))[0].title
 }
 
+async function mrChanges () {
+  return (await api(`/merge_requests/${state.iid}/changes`)).changes || []
+}
+
 async function ciDiff () {
-  const changes = (await api(`/merge_requests/${state.iid}/changes`)).changes || []
-  const change = changes.find(c => c.new_path === CI_FILE)
+  const change = (await mrChanges()).find(c => c.new_path === CI_FILE)
   return change ? change.diff : ''
+}
+
+// The lines the latest commit of the merge request adds and removes.
+async function changedLines () {
+  const lines = (await mrChanges()).flatMap(c => c.diff.split('\n'))
+  const count = sign => lines.filter(line => line.startsWith(sign)).length
+  return { added: count('+'), removed: count('-') }
+}
+
+// What the Changes tab stands on: the merge status, then the count of changed
+// lines the page itself fetches. Read in that order on purpose, see changesCard.
+async function changesTabState () {
+  const status = (await api(`/merge_requests/${state.iid}`)).merge_status
+  const url = `${BASE_URL}/${projectPath(state.project)}/-/merge_requests/${state.iid}/diffs_stats`
+  const res = await freshGet(url, {})
+  if (res.status >= 400) throw new Error(`GET ${url}: HTTP ${res.status}`)
+  return { status, added: res.data.diffs_stats.added_lines, removed: res.data.diffs_stats.removed_lines }
 }
 
 function expectLines (text, lines, what) {
@@ -105,13 +126,35 @@ function expectLines (text, lines, what) {
   if (missing.length) throw new Error(`${what}: missing ${JSON.stringify(missing)} in\n${text}`)
 }
 
+// Pick a file in the list of the Changes tab, as a reviewer does: GitLab
+// highlights its row. The click comes from the page itself (the pointer would
+// leave a tooltip behind), and again until the row takes it: GitLab ignores it
+// while the file's diff is loading.
+async function pickFile (file) {
+  await I.waitForFunction(([selector]) => {
+    const row = document.querySelector(selector)
+    if (!row) return false
+    if (!row.classList.contains('is-active')) row.click()
+    return row.classList.contains('is-active')
+  }, [`[data-testid="file-row"][aria-label="${file}"]`], 30)
+}
+
 // The Changes tab, once GitLab's own counters on it are final. The Pipelines
 // counter fills in on GitLab's own time, so wait for the expected pipelines
 // first (the twin): `ok` receives them as "source:status", oldest first.
-async function changesCard (frameName, waitText, ok) {
+//
+// The line counts come from the merge diff. After a push, GitLab marks the
+// merge request mergeable, then rebuilds that diff: in between, the page draws
+// the new change and counts the old one. A push resets the status before it
+// creates the pipelines, so past them `can_be_merged` is about the latest
+// commit, and right counts read after it can no longer turn back.
+async function changesCard (frameName, waitText, ok, prepare = null) {
   await until('The merge request pipelines are not the expected ones',
     async () => (await api(`/merge_requests/${state.iid}/pipelines`)).map(p => `${p.source}:${p.status}`).reverse(), ok)
-  await gitlabFrame(I, frameName, gitlabUrl.mr(state.project, state.iid, 'diffs'), { waitText })
+  const { added, removed } = await changedLines()
+  await until(`The Changes tab never counted the latest commit, +${added} -${removed}`, changesTabState,
+    tab => tab.status === 'can_be_merged' && tab.added === added && tab.removed === removed)
+  await gitlabFrame(I, frameName, gitlabUrl.mr(state.project, state.iid, 'diffs'), { waitText, prepare })
 }
 
 // Off camera: the test user, a public project (no shared runner: its pipelines
@@ -216,7 +259,8 @@ storyboardStep(Then, 'once the developer fixes that line on the update branch, t
   if (await mainTitle() !== PIN_COMMIT) throw new Error('The fix moved the main branch')
   // The fixed file is valid again: one more merge-request pipeline.
   await changesCard('resolved-in-mr', '1.0.1-hardened',
-    list => list.length === 3 && list[2].startsWith('merge_request_event:') && !list[2].endsWith(':failed'))
+    list => list.length === 3 && list[2].startsWith('merge_request_event:') && !list[2].endsWith(':failed'),
+    () => pickFile(CI_FILE))
 })
 
 // ============================================
