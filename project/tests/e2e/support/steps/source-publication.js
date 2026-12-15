@@ -82,7 +82,8 @@ const {
 } = require('../terminal/capture')
 const {
   storyboardStep,
-  addStoryboardFrame
+  addStoryboardFrame,
+  tryTo
 } = require('../../../../../.config/codeceptjs/storyboard')
 
 // The scanner the publication runs before anything leaves. Installed as a binary
@@ -578,12 +579,24 @@ const PAGE_HIDE = [
   '[data-testid="merged-pipeline-container"]'
 ]
 
+// Temporary: one run captures every GitLab frame the fast-forward merge changes.
+// The last step of the story fails with their names, so the run stays red.
+const changedFrames = []
+const collecting = new Proxy(I, {
+  get (actor, name) {
+    if (name !== 'assertVisualMatch') return actor[name]
+    return async (frame, ...rest) => {
+      if (!await tryTo(() => actor.assertVisualMatch(frame, ...rest))) changedFrames.push(frame)
+    }
+  }
+})
+
 /**
  * A page of the private project, or of the public one: both are masked on the
  * private project's random name, so they read "project" and "project-public".
  */
 async function storyFrame (frameName, url, opts = {}) {
-  await gitlabFrame(I, frameName, url, { projectNames: [global.pubPrivate], hide: PAGE_HIDE, ...opts })
+  await gitlabFrame(collecting, frameName, url, { projectNames: [global.pubPrivate], hide: PAGE_HIDE, ...opts })
 }
 
 // The page-side twin of waitSystemNotes: the merge request page shows `count`
@@ -611,7 +624,7 @@ const JOB_MASKS = [
 
 /** A job page, its log from the task the job runs down: the runner's setup is scrolled past. */
 async function publicationJobFrame (frameName, jobId, task, height = 600) {
-  await jobLogFrame(I, frameName, global.pubPrivate, jobId, {
+  await jobLogFrame(collecting, frameName, global.pubPrivate, jobId, {
     from: `$ task ${task}`,
     waitText: 'Source publication',
     masks: JOB_MASKS,
@@ -1211,6 +1224,7 @@ storyboardStep(Then, 'the doctor finds nothing missing and passes, and without a
     mustNotContain(run.raw, [global.pubLambdaToken], 'the doctor must not print the token it was given')
   }
   await developerFrame('publication-doctor-ready', [ready, blind])
+  if (changedFrames.length) throw new Error(`Frames that differ from their baseline:\n${changedFrames.join('\n')}`)
 })
 
 // ===========================================================================
