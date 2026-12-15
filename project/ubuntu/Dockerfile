@@ -8,12 +8,15 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG BOOTSTRAP_USER=bootstrap
 
 # 1. Only essential packages (what a dev would already have)
+#    zsh is there for @go-install-zsh, whose developer has it as login shell.
+#    Installed by that scenario, it failed whenever Ubuntu's package server was
+#    slower than the time limit of a test command. bash stays the login shell.
 #    Also set a dpkg lock timeout so concurrent apt invocations wait
 #    instead of failing immediately when a hook still holds the lock.
 # hadolint ignore=DL3008
 RUN echo 'DPkg::Lock::Timeout "120";' > /etc/apt/apt.conf.d/99lock-timeout && \
     apt-get update -qq && \
-    apt-get install -y -qq --no-install-recommends sudo curl ca-certificates git jq unzip xz-utils gnupg tree && \
+    apt-get install -y -qq --no-install-recommends sudo curl ca-certificates git jq unzip xz-utils gnupg tree zsh && \
     rm -rf /var/lib/apt/lists/*
 
 # 2. Bootstrap user with passwordless sudo

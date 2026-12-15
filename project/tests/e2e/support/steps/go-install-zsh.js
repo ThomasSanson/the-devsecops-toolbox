@@ -69,10 +69,9 @@ function goLines () {
 storyboardStep(Given, 'a developer whose login shell is zsh has no sudo and no Go', async () => {
   box = { name: containerName() }
   runCommand(`cd /workspace/project && docker compose run -d --name ${box.name} ubuntu`, { timeout: 300000 })
-  // Off camera: zsh becomes the account's login shell, and the account loses
-  // sudo, so the installer takes its no-sudo road.
+  // Off camera: zsh, which the image has, becomes the account's login shell, and
+  // the account loses sudo, so the installer takes its no-sudo road.
   asRoot([
-    'apt-get update -qq && apt-get install -y -qq --no-install-recommends zsh >/dev/null',
     `usermod -s /bin/zsh ${USER}`,
     `rm /etc/sudoers.d/${USER}`,
     `printf '%s\\n' ${JSON.stringify(PROMPT)} >> /etc/zsh/zshrc`,
@@ -91,12 +90,15 @@ storyboardStep(Given, 'a developer whose login shell is zsh has no sudo and no G
   waitForTtyd(box.name, 30000)
   await openTerminal(I, box.name, { height: 800 })
 
-  const screen = await terminalCard(I, 'zsh-user-without-sudo', 'echo "$SHELL"; sudo -n true; type go; cat ~/.zshrc')
+  const screen = await terminalCard(I, 'zsh-user-without-sudo', 'echo "$SHELL"; ls -A /var/lib/apt/lists | wc -l; sudo -n true; type go; cat ~/.zshrc')
   for (const said of ['/bin/zsh', 'sudo: a password is required', 'go not found', 'PATH="$HOME/.local/bin:$PATH"']) {
     assert.ok(screen.includes(said), `Expected "${said}" on screen:\n${screen}`)
   }
-  // Twins on the machine: zsh is the account's shell, sudo refuses, no Go.
+  assert.match(screen, /^0$/m, `Expected no apt package list on screen:\n${screen}`)
+  // Twins on the machine: zsh is the account's shell, nothing was downloaded
+  // from Ubuntu to get it (apt-get update leaves its lists), sudo refuses, no Go.
   assert.match(asDeveloper(`getent passwd ${USER}`).stdout, /:\/bin\/zsh$/m)
+  assert.equal(asDeveloper('ls -A /var/lib/apt/lists').stdout, '', 'The setup must not download anything with apt-get')
   assert.notEqual(asDeveloper('sudo -n true').exitCode, 0, 'The account must have no sudo')
   assert.equal(readHome('.zshrc'), ZSHRC)
 })

@@ -30,13 +30,14 @@
 [![Given a developer whose login shell is zsh has no sudo and no Go](../../screenshots/base/01-install/go-install-zsh/zsh-user-without-sudo.webp)](../../screenshots/base/01-install/go-install-zsh/zsh-user-without-sudo.webp)
 
 A fresh Ubuntu machine where the developer's login shell is zsh: $SHELL is /bin/zsh. The account has no sudo, so sudo asks for a password, and Go is not installed.
+zsh was already on this machine. The 0 under /bin/zsh counts apt's package lists: nothing was downloaded from Ubuntu to prepare it.
 \~/.zshrc holds the four lines Ubuntu puts in \~/.profile: \~/.local/bin joins the PATH when that folder exists. It does not exist yet, so this terminal does not have it.
 
 <details>
 <summary>Command</summary>
 
 ```shell
-echo "$SHELL"; sudo -n true; type go; cat ~/.zshrc
+echo "$SHELL"; ls -A /var/lib/apt/lists | wc -l; sudo -n true; type go; cat ~/.zshrc
 ```
 
 </details>
