@@ -128,6 +128,12 @@ function runCommandWithResult (command, options = {}) {
   const stdout = readAndUnlink(stdoutFile)
   const stderr = readAndUnlink(stderrFile)
 
+  // A command stopped at its time limit has no exit code of its own. Throw, as
+  // runCommand does: an exit code of 1 with an empty output names no cause.
+  if (result.error && result.error.code === 'ETIMEDOUT') {
+    throw new Error(`Command timed out after ${timeout / 1000} s: ${command}\n${stdout}${stderr}`)
+  }
+
   return {
     exitCode: typeof result.status === 'number' ? result.status : 1,
     stdout,

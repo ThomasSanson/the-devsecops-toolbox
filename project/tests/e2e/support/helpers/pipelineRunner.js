@@ -164,18 +164,26 @@ async function waitRefPipeline (I, projectName, ref, headers) {
 
 // Print the trace tails of the failed jobs NOW: the After cleanup deletes the
 // project, so this is the only moment the evidence still exists. Shared by every
-// pipeline wait.
+// pipeline wait. A trace that takes too long is said and skipped: the caller has
+// the failed pipeline to report.
 function dumpFailedTraces (projectName, jobs, rootHeaders, svc) {
+  const read = (command) => {
+    try {
+      return runCommandWithResult(command)
+    } catch (error) {
+      return { output: error.message }
+    }
+  }
   const failed = jobs.filter(j => j.status === 'failed')
   const encoded = encodedProjectPath(projectName)
   for (const j of failed.slice(0, 3)) {
     // The trace endpoint returns raw text, not JSON — curl it directly.
-    const tail = runCommandWithResult(
+    const tail = read(
       `curl -s ${curlAuthFlags(rootHeaders)} '${BASE_URL}/api/v4/projects/${encoded}/jobs/${j.id}/trace' | tail -40`
     )
     console.log(`── trace tail of ${j.stage}/${j.name} (#${j.id}):\n${tail.stdout || tail.output || tail.stderr || ''}`)
   }
-  if (svc) console.log(runCommandWithResult(`docker logs --tail 40 ${svc} 2>&1`).output || '')
+  if (svc) console.log(read(`docker logs --tail 40 ${svc} 2>&1`).output || '')
 }
 
 // The pipeline page carries a lot of volatile chrome: the pipeline id (#123),
