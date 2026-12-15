@@ -28,6 +28,8 @@ Read the acts in order and you follow one developer from an empty project all th
   Replay: `task project:test:e2e -- --grep "@glab-version-busy-gitlab"`
 - [**git-fetch-retry**](01-install/git-fetch-retry.md): In a project whose gitlab.com leaves the first connection unanswered, the fetch of the CI init stops that try after 2 seconds and says so in one line. The second try fetches the branches and tags, and the task succeeds.
   Replay: `task project:test:e2e -- --grep "@git-fetch-retry"`
+- [**apt-update-retry**](01-install/apt-update-retry.md): Ubuntu's package server sends a package list of the wrong size once. The script that both test images run when they are built says in one line that try 1 of 5 failed. The second try gets the list, and apt knows the package.
+  Replay: `task project:test:e2e -- --grep "@apt-update-retry"`
 - [**macos-tools**](01-install/macos-tools.md): On a machine that answers Darwin and has neither flock nor GNU timeout, the Docker installer removes the Linux docker it cannot run and names what to install instead, two Node installers started at once both finish, and the agent runner stops a task at its time limit with the exit code 124.
   Replay: `task project:test:e2e -- --grep "@macos-tools"`
 - [**missing-docker**](01-install/missing-docker.md): On a machine without Docker, the installer says so before it sets up the project and names what to install, then goes on to the setup questions.
