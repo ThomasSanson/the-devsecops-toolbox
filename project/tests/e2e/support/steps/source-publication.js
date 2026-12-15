@@ -855,15 +855,14 @@ storyboardStep(When, 'the developer answers the question themselves and merges i
     throw new Error(`The thread must be resolved by ${lambdaUser()}, got ${JSON.stringify(signer && signer.resolved_by)}`)
   }
 
-  // GitLab marks the MR merged before its background worker deletes the source
-  // branch. Wait for that, and for the "merged" line, before the card, which
-  // shows the merge widget and the activity under it.
+  // GitLab writes the "merged" line, then its background worker deletes the
+  // source branch. Wait for the branch, then for the line on the page: GitLab
+  // keeps it among the state events, so the notes of the API never list it.
   const sourceBranch = merged.data && merged.data.source_branch
   if (typeof sourceBranch !== 'string' || !sourceBranch) {
     throw new Error('The merged response must identify the source branch to verify its deletion')
   }
   await waitBranchDeleted(sourceBranch)
-  await waitSystemNotes(global.pubMrIid, lambdaHeaders(), 'merged')
 
   await storyFrame('publication-mr-merged', gitlabUrl.mr(global.pubPrivate, global.pubMrIid), {
     waitText: 'Merged by', height: MR_HEIGHT, prepare: () => activityShows('merged')
