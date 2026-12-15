@@ -342,9 +342,9 @@ async function waitMrChanges (iid, headers, mustInclude) {
 }
 
 /**
- * GitLab writes some of a merge request's activity in the background (the
- * "mentioned in commit" a merge leaves, for one). A card of that activity waits
- * on the API until the line it must show exists, `count` times.
+ * GitLab writes some of a merge request's activity in the background. A card of
+ * that activity waits on the API until the line it must show exists, `count`
+ * times.
  */
 async function waitSystemNotes (iid, headers, body, count = 1) {
   const url = `${BASE_URL}/api/v4/projects/${encodedProjectPath(global.pubPrivate)}/merge_requests/${iid}/notes?per_page=100`
@@ -667,10 +667,11 @@ storyboardStep(Given, 'a private project whose source has to be published somewh
   // What `task glab:merge-settings` turns on in every toolbox project, and what
   // the sign-off leans on: GitLab itself refuses to merge while a thread is
   // open. Set here because this fixture is a plain render, not an inited
-  // project — the setting is the product's, not the story's.
+  // project — the settings are the product's, not the story's. Fast-forward is
+  // its default too, and it leaves no merge commit: see the merge step below.
   await updateProjectSettings(
     global.pubPrivate,
-    { only_allow_merge_if_all_discussions_are_resolved: true },
+    { merge_method: 'ff', only_allow_merge_if_all_discussions_are_resolved: true },
     lambdaHeaders()
   )
 
@@ -829,6 +830,12 @@ storyboardStep(When, 'the developer answers the question themselves and merges i
   if (merged.status >= 400) {
     throw new Error(`The merge must go through once the thread is answered: ${merged.status} ${JSON.stringify(merged.data)}`)
   }
+  // A merge commit names the merge request, so GitLab writes "mentioned in
+  // commit" in the background, before or after "merged": the two activity cards
+  // below would change from one run to the next.
+  if (merged.data.merge_commit_sha) {
+    throw new Error(`The fixture must merge fast-forward, GitLab made the merge commit ${merged.data.merge_commit_sha}`)
+  }
   const answered = await approvalThread(global.pubMrIid, lambdaHeaders())
   const signer = (answered.notes || []).find(n => n.resolved_by)
   if (!signer || signer.resolved_by.username !== lambdaUser()) {
@@ -836,17 +843,17 @@ storyboardStep(When, 'the developer answers the question themselves and merges i
   }
 
   // GitLab marks the MR merged before its background worker deletes the source
-  // branch, and writes "mentioned in commit" after it. Wait for both before the
-  // card, which shows the merge widget and the activity under it.
+  // branch. Wait for that, and for the "merged" line, before the card, which
+  // shows the merge widget and the activity under it.
   const sourceBranch = merged.data && merged.data.source_branch
   if (typeof sourceBranch !== 'string' || !sourceBranch) {
     throw new Error('The merged response must identify the source branch to verify its deletion')
   }
   await waitBranchDeleted(sourceBranch)
-  await waitSystemNotes(global.pubMrIid, lambdaHeaders(), 'mentioned in commit')
+  await waitSystemNotes(global.pubMrIid, lambdaHeaders(), 'merged')
 
   await storyFrame('publication-mr-merged', gitlabUrl.mr(global.pubPrivate, global.pubMrIid), {
-    waitText: 'Merged by', height: MR_HEIGHT, prepare: () => activityShows('mentioned in commit')
+    waitText: 'Merged by', height: MR_HEIGHT, prepare: () => activityShows('merged')
   })
 })
 

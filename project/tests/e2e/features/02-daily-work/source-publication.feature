@@ -61,6 +61,7 @@ Feature: Publishing the source of a private project, without the parts that must
     # Chapter: The right person has to be the one who says yes
     # Note: The same merge request after the developer resolved the thread and merged it. GitLab is satisfied: the page says "Merged by Lambda User", and the thread says it was resolved by Lambda User, the developer who opened the merge request.
     # Note: That is as far as GitLab goes on the free tier. It makes sure somebody answered the question. It cannot require that the somebody is one of the people the project trusts with this decision.
+    # Note: The project merges fast-forward, the default of the toolbox. No merge commit is written, so the merge adds one line to the activity, "merged", in the same place on every run.
     # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/1
     When the developer answers the question themselves and merges it
     # Note: The merge started a new pipeline on the main branch, and the publish-source job refuses again. This time it says why in one line: the list was signed off by "lambda", who is not an owner.

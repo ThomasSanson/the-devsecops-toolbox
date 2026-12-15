@@ -235,6 +235,7 @@ http://gitlab/<lambda-user>/<project>/-/merge_requests/1/diffs
 
 The same merge request after the developer resolved the thread and merged it. GitLab is satisfied: the page says "Merged by Lambda User", and the thread says it was resolved by Lambda User, the developer who opened the merge request.
 That is as far as GitLab goes on the free tier. It makes sure somebody answered the question. It cannot require that the somebody is one of the people the project trusts with this decision.
+The project merges fast-forward, the default of the toolbox. No merge commit is written, so the merge adds one line to the activity, "merged", in the same place on every run.
 
 <details>
 <summary>Command</summary>
