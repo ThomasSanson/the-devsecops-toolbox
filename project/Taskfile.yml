@@ -199,6 +199,17 @@ tasks:
         --test-reporter-destination=project/tests/unit/_output/junit/results-release-protection.xml
         project/tests/unit/release-protection-in-place.test.js
 
+  project:test:apt:update-retry:
+    desc: Verify the test images run apt-get update again when Ubuntu's package server sends a wrong size, five tries at most
+    cmds:
+      - rm -rf tmp/apt-update-tests
+      - mkdir -p tmp/apt-update-tests
+      - >-
+        node --test --test-reporter=spec --test-reporter=junit
+        --test-reporter-destination=stdout
+        --test-reporter-destination=tmp/apt-update-tests/results-apt-update-retry.xml
+        project/tests/unit/apt-update-retry.test.js
+
   project:build:gitlab:
     desc: Build tests component (gitlab)
     cmds:

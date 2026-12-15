@@ -125,3 +125,17 @@ Feature: Trusting the installer on a fresh machine
     # Note: Before issue #400, the fetch waited on that first connection until the system gave up, about 2 minutes on the CI runners, then failed the job.
     # Copy: task dev:fetch-git-data
     Then task dev:fetch-git-data says the first try got no answer, and the second fetches the branches and tags
+
+  # The two test images run apt-get update when they are built. On 15/12/2026,
+  # one of Ubuntu's package servers was in the middle of an update and sent
+  # lists of the wrong size: three test jobs failed before their first test
+  # (issue #405). apt does not try again on that error, so the images now run
+  # .config/apt/update.sh: 5 tries at most, 10 s apart. One terminal, one card.
+  @apt-update-retry
+  Scenario: When Ubuntu's package server sends a list of the wrong size, the image build tries again
+    # Note: A stand-in for Ubuntu's package server, at 127.0.0.1:7726. Its first package list is one byte short, the next ones are right. It has one package, hello 1.0.
+    Given a package server in the middle of an update, which sends a list of the wrong size once
+    # Note: The developer runs the script that both test images run when they are built. apt refuses the first list, and one line says that try 1 of 5 failed. The second try comes 2 seconds later here, 10 in a build, and passes: apt now knows hello 1.0.
+    # Note: Before issue #405, the build stopped on that first error, and the job failed before its first test.
+    # Copy: sh .config/apt/update.sh && apt-cache policy hello
+    Then the script says the first try failed, and the second gets the package list

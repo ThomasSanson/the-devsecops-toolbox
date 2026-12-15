@@ -127,6 +127,7 @@ exports.config = {
       './support/steps/megalinter-base-render.js',
       './support/steps/glab-busy-gitlab.js',
       './support/steps/git-fetch-retry.js',
+      './support/steps/apt-update-retry.js',
       './support/steps/macos-tools.js'
     ]
   },
