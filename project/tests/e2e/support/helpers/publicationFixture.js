@@ -451,11 +451,19 @@ async function ensureOwner (root) {
   return found[0].id
 }
 
+// A merge commit names its merge request, so GitLab writes "mentioned in commit"
+// there in the background, before or after "merged": a card of that activity
+// would change from one run to the next. A merge commit is refused here.
 async function mergeWhenReady (projectName, iid, headers) {
   const deadline = Date.now() + 120000
   for (;;) {
     const res = await mergeMergeRequest(projectName, iid, headers)
-    if (res.status === 200 && res.data.state === 'merged') return res.data
+    if (res.status === 200 && res.data.state === 'merged') {
+      if (res.data.merge_commit_sha) {
+        throw new Error(`The fixture must merge fast-forward, GitLab made the merge commit ${res.data.merge_commit_sha}`)
+      }
+      return res.data
+    }
     if (Date.now() > deadline) throw new Error(`Merge request !${iid} did not merge: ${res.status} ${JSON.stringify(res.data)}`)
     await new Promise(resolve => setTimeout(resolve, 1000))
   }
@@ -471,8 +479,10 @@ const REVIEW_COMMENTS = 100
  * src/notice.txt on the main branch and approves it on publication-approval.
  * Merge request !1 brings that approval in after 100 review comments and the
  * owner's answer; merge request !2 then brings the main branch into stable,
- * the approving commit included. The copy then sits on GitLab's main branch,
- * its origin pointing at the project, its .env holding a real token.
+ * the approving commit included. Both merge fast-forward, the default of
+ * `task glab:merge-settings`, so no merge commit is made. The copy then sits on
+ * GitLab's main branch, its origin pointing at the project, its .env holding a
+ * real token.
  */
 async function createApprovalProject (container) {
   const root = await getRootHeaders()
@@ -491,7 +501,7 @@ async function createApprovalProject (container) {
   }
   try {
     if (!ownerToken.token) throw new Error(`Could not create a token for ${OWNER}: ${JSON.stringify(ownerToken)}`)
-    const created = await createProject({ name, visibility: 'public', initialize_with_readme: false, auto_devops_enabled: false }, headers)
+    const created = await createProject({ name, visibility: 'public', merge_method: 'ff', initialize_with_readme: false, auto_devops_enabled: false }, headers)
     if (created.status >= 400) throw new Error(`Creating "${name}" returned ${created.status}: ${JSON.stringify(created.data)}`)
     const api = `${BASE_URL}/api/v4/projects/${encodedProjectPath(name)}`
     const member = await freshPost(`${api}/members`, { user_id: ownerId, access_level: 30 }, root)

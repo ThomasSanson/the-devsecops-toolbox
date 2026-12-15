@@ -295,6 +295,7 @@ http://gitlab/<lambda-user>/<project>/-/commit/<source-commit-3>
 
 Merge request !1, scrolled to its last thread: the question task publication:approve asks, "Resolved by Publication Owner". Above it are "Review comment 100" and the 99 before it, so the tab reads "Overview 101".
 GitLab's API hands out at most 100 discussions per page, so the owner's answer is on the second page.
+The project merges fast-forward, the default of the toolbox, so GitLab makes no merge commit. The merge leaves one line under the thread, "Lambda User merged", in the same place on every run.
 
 <details>
 <summary>Command</summary>

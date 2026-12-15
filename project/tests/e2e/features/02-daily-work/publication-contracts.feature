@@ -58,6 +58,7 @@ Feature: Publishing the source of a private project, without the parts that must
     When on GitLab, the commit that approves a new path belongs to two merged merge requests
     # Note: Merge request !1, scrolled to its last thread: the question task publication:approve asks, "Resolved by Publication Owner". Above it are "Review comment 100" and the 99 before it, so the tab reads "Overview 101".
     # Note: GitLab's API hands out at most 100 discussions per page, so the owner's answer is on the second page.
+    # Note: The project merges fast-forward, the default of the toolbox, so GitLab makes no merge commit. The merge leaves one line under the thread, "Lambda User merged", in the same place on every run.
     # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/1
     And the owner's answer is on merge request !1, after 100 review comments
     # Note: The copy's origin points at that project. The first run is given a token GitLab refuses, "returned error: 401". The publication cannot read the approval, says "GitLab did not answer, so nobody can say who approved this list", and stops.

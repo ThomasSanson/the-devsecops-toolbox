@@ -281,18 +281,15 @@ storyboardStep(When, "the owner's answer is on merge request !1, after 100 revie
   assert.equal(answers(first).length, 0, "The owner's answer is on the first page of discussions")
   assert.deepEqual(answers(second).map(n => [n.resolved, n.resolved_by.username]), [[true, 'publication-owner']],
     "The owner's resolved answer is not on the second page of discussions")
-  // GitLab writes "mentioned in commit" after the merge, in the background:
-  // the card shows the activity down to that line.
-  const deadline = Date.now() + 60000
-  while (!(await freshGet(`${api}/merge_requests/1/notes?per_page=20&sort=desc`, headers)).data
-    .some(n => n.system && n.body.startsWith('mentioned in commit'))) {
-    if (Date.now() > deadline) throw new Error('GitLab never wrote "mentioned in commit" on merge request !1')
-    await I.wait(1)
-  }
+  // The card shows the activity down to "merged", its last line. GitLab keeps
+  // that line among the state events, so the notes of the API never list it:
+  // wait for it on the page.
   await inNewTab(I, () => gitlabFrame(I, 'publication-contract-approval-page', gitlabUrl.mr(projectName, 1), {
     waitText: 'Publication-manifest',
     height: 1000,
     textMasks: commitTextMasks(),
+    prepare: () => I.waitForFunction(() => [...document.querySelectorAll('.system-note')]
+      .some(note => note.textContent.includes('merged')), 30),
     scrollTo: () => I.executeScript(() => {
       const thread = [...document.querySelectorAll('.timeline-entry')].find(e => e.textContent.includes('Publication-manifest'))
       if (!thread) throw new Error('The question is not on the merge request page')
