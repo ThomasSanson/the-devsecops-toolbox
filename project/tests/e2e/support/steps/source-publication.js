@@ -601,7 +601,7 @@ const MR_HEIGHT = 1100
 // What a job log prints that is never the same twice, on top of the shared job
 // masks: the short commit the publication reads (seven characters, below the
 // shared SHA mask), the scanner's own clock and duration, and the scanner's
-// version, since its image is :latest.
+// version, which Renovate moves.
 const JOB_MASKS = [
   [/\(([0-9a-f]{7,40})\)/g, '(<sha>)'],
   [/\d{1,2}:\d{2}(AM|PM)/g, '<time>'],

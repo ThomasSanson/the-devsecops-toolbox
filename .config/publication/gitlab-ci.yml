@@ -40,7 +40,10 @@ publication:scan:
   image:
     # The image's entrypoint IS betterleaks, and GitLab hands a job's script to
     # the entrypoint: left alone, the runner asks betterleaks to run "sh".
-    name: ghcr.io/betterleaks/betterleaks:latest
+    # The tag is the version in .config/betterleaks/version, and Renovate moves
+    # both together: `latest` became 2.0, whose command line the scan does not
+    # speak (#409).
+    name: ghcr.io/betterleaks/betterleaks:v1.8.1
     entrypoint: [""]
   variables:
     GIT_DEPTH: 0
@@ -71,7 +74,8 @@ publication:scan:
 publish-source:
   stage: release
   image:
-    name: ghcr.io/betterleaks/betterleaks:latest
+    # The same pinned scanner as publication:scan.
+    name: ghcr.io/betterleaks/betterleaks:v1.8.1
     entrypoint: [""]
   needs:
     - job: publication:scan
