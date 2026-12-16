@@ -144,6 +144,17 @@ tasks:
         project/tests/integration/storyboard-coverage-webp.test.js
         project/tests/integration/copier-webp-migration.test.js
 
+  project:test:storyboard:warning:
+    desc: Verify the storyboard warning of generated projects exits 2 on a product change with no storyboard, 0 otherwise
+    cmds:
+      - rm -rf tmp/storyboard-warning-tests
+      - mkdir -p tmp/storyboard-warning-tests
+      - >-
+        node --test --test-reporter=spec --test-reporter=junit
+        --test-reporter-destination=stdout
+        --test-reporter-destination=tmp/storyboard-warning-tests/results-warning.xml
+        project/tests/integration/storyboard-warning.test.js
+
   project:test:no-cheat:large-import:
     desc: Verify the no-cheat gate reads a large import in bounded time with the same findings
     cmds:

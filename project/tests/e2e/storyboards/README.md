@@ -202,9 +202,9 @@ Read the acts in order and you follow one developer from an empty project all th
   Replay: `task project:test:e2e -- --grep "@renovate-flow"`
 - [**Renovate runtime**](03-evolution/renovate-runtime.md): The pinned download rejects invalid configuration and accepts the correction, without a global Renovate installation. A failed download says the configuration was not checked, and a damaged copy in npm's cache never runs.
   Replay: `task project:test:e2e -- --grep "@renovate-runtime"`
-- [**17. test-discipline**](03-evolution/test-discipline.md): A real merge request is stopped when the framework moves with no proof card, and stopped again when the test behind that card is switched off.
-  Chapters: A framework change that brings no proof card · The card is there, and the test behind it was switched off.
-  Replay: `task project:test:e2e -- --grep "@test-discipline"`
+- [**17. test-discipline**](03-evolution/test-discipline.md): A real merge request is stopped when the framework moves with no proof card, and stopped again when the test behind that card is switched off. In a generated project, a product change with no storyboard gets a yellow warning and still merges.
+  Chapters: A framework change that brings no proof card · The card is there, and the test behind it was switched off · A product change that brings no storyboard, in a generated project.
+  Replay: `task project:test:e2e -- --grep "@test-discipline"`, `task project:test:e2e -- --grep "@storyboard-warning"`
 - [**18. publication-update**](03-evolution/publication-update.md): Renovate brings a toolbox release to a project that installed only source publication: its component and its spine move, the team's own rules do not, and nothing it never installed arrives.
   One continuous scene (no chapters).
   Replay: `task project:test:e2e -- --grep "@publication-update"`

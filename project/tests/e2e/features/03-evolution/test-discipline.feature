@@ -67,3 +67,23 @@ Feature: A framework change without its proof card never reaches the main branch
     # Note: Two checks, two questions. Did the change bring a picture? Does the test behind that picture still run? A change has to answer both before it reaches the main branch.
     # Copy: http://gitlab/<lambda-user>/<project>/-/jobs/<id>
     And the second check reads the change itself and names the line that switched the test off
+
+  # The two gates above guard the toolbox itself. A project the toolbox set up
+  # gets a gentler one: storyboard-warning. It cannot tell a change the users
+  # see from one they never will, so it never blocks: it turns yellow and the
+  # pipeline stays green. A project with no scenario at all gets no such job.
+  @storyboard-warning
+  Scenario: A generated project's merge request that changes the product with no storyboard gets a yellow warning, and still merges
+    # Chapter: A product change that brings no storyboard, in a generated project
+    # Note: This project was set up by the toolbox, and it already has one storyboard: a scenario under project/tests/e2e/features/. This merge request changes the product, project/web/index.html, and the Changes tab shows that one file and nothing else.
+    # Note: No scenario moved and no reference image came with it. The change may be visible to the users, or it may not: nothing in the merge request tells.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/1/diffs
+    Given a generated project with a storyboard gets a merge request that changes its product and brings no storyboard
+    # Note: The pipeline's one stage is opened. storyboard-warning carries a yellow mark, and no-cheat is green. The pipeline itself reads Passed.
+    # Note: The box below still offers the Merge button: the warning reminds, it never blocks.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/1
+    Then the pipeline passes with storyboard-warning in yellow, and the merge request can still be merged
+    # Note: The yellow job says why: "The product changed and no storyboard came with it", then the file it caught.
+    # Note: It says what to do when the change shows something new: a sentence in a scenario and the reference image it captures. When nobody can see the change, the author can ignore it.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/jobs/<id>
+    And the yellow job names the file and says what a storyboard would add

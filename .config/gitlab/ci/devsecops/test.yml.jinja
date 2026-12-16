@@ -59,3 +59,28 @@ no-cheat:
   rules:
     - !reference [.deployment-only, rules]
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+# A project proves what its users see with storyboards: scenarios under
+# project/ and the reference images they capture. This job reads the merge
+# request and exits 2 when files under project/ changed with no `.feature` file
+# and no reference image. Exit code 2 is the only one it may fail with, so the
+# pipeline stays green and the job turns yellow: it cannot tell a visible change
+# from an invisible one, so it reminds and never blocks. A project with no
+# scenario at all has nothing to remind, and gets no job.
+storyboard-warning:
+  stage: test
+  needs: [] # Parallel, fast (~seconds): a git diff, no environment to boot.
+  extends: .native-job
+  # The guard needs only git + bash, both in the base image.
+  before_script: []
+  script:
+    # BASE defaults to CI_MERGE_REQUEST_DIFF_BASE_SHA inside the script.
+    - bash .config/devsecops/scripts/check-storyboard-warning.sh
+  allow_failure:
+    exit_codes: [2]
+  # No .deployment-only here: its first rule runs a job on any change to the
+  # tests, and this one must stay off in a project with no scenario.
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      exists:
+        - project/**/*.feature

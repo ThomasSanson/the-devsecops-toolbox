@@ -23,8 +23,13 @@
  * of the same fact.
  *
  * The storyboard-coverage job is framework-only (the generated `test.yml.jinja`
- * twin carries no such job, no-cheat aside), so the fixture is the toolbox tree
- * itself, not a copier render. Its pipeline is cut down to the two gates (see
+ * twin carries no such job), so the fixture is the toolbox tree itself, not a
+ * copier render.
+ *
+ * @storyboard-warning is the generated projects' gentler twin: a copier render
+ * with one storyboard, a merge request that changes project/ with none, and the
+ * `storyboard-warning` job of `test.yml.jinja` turning yellow (it may fail with
+ * exit code 2 only) on a pipeline that stays green. Its pipeline is cut down to the two gates (see
  * trimFixturePipeline): both are real native jobs, so each push costs two git
  * diffs on the single runner slot, and the verdicts, logs and exit codes are
  * entirely real.
@@ -49,6 +54,7 @@ const { registerScopedRunner, teardownScopedRunner, PIPELINE_TIMEOUT_MS } = requ
 const { publishToGitLab } = require('../helpers/gitlabProject')
 const { gitlabFrame, gitlabUrl, jobLogFrame, settlePage } = require('../helpers/gitlabCard')
 const { storyboardStep } = require('../../../../../.config/codeceptjs/storyboard')
+const { renderProject } = require('../helpers/copierRender')
 
 const GATE_JOB = 'storyboard-coverage'
 // The second merge-request guard: it reads the lines the change ADDS and
@@ -75,17 +81,25 @@ const PROOF_PNG = 'project/tests/e2e/screenshots/base/02-daily-work/release-wind
 const PINNED = path.join(__dirname, '../../fixtures/test-discipline')
 const TERMINAL = ['success', 'failed', 'canceled', 'skipped']
 
+// @storyboard-warning: a generated project, its one storyboard on main, and a
+// merge request that changes the product beside it.
+const WARN_JOB = 'storyboard-warning'
+const WARN_DIR = '/tmp/e2e-storyboard-warning-repo'
+const WARN_BRANCH = 'greet-the-teacher'
+const WARN_PRODUCT_FILE = 'project/web/index.html'
+const WARN_CARD_FILE = 'project/tests/e2e/features/home.feature'
+
 // One run of the story: its published project, merge request, runner, pipelines.
 let gate = {}
 
-function sh (cmd, cwd = FIXTURE_DIR) {
+function sh (cmd, cwd = gate.dir || FIXTURE_DIR) {
   return execSync(cmd, { cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: 300000, encoding: 'utf8' }).trimEnd()
 }
 
 // The author's push: commit the files on the merge request's branch, push it.
 function push (files, message) {
   sh(`git add ${files.join(' ')} && git commit --quiet -m "${message}"`)
-  gate.pub.push(BRANCH)
+  gate.pub.push(gate.branch || BRANCH)
 }
 
 async function mrApi (path = '') {
@@ -138,8 +152,8 @@ async function gateJobs () {
   const pid = gate.pids[gate.pids.length - 1]
   const jobs = (await listPipelineJobs(gate.pub.projectName, pid, await getRootHeaders())).data || []
   const names = jobs.map(j => j.name).sort()
-  if (JSON.stringify(names) !== JSON.stringify([NO_CHEAT_JOB, GATE_JOB])) {
-    throw new Error(`Expected exactly ${GATE_JOB} and ${NO_CHEAT_JOB} on pipeline ${pid}, got ${names.join(', ')}`)
+  if (JSON.stringify(names) !== JSON.stringify([...gate.jobNames].sort())) {
+    throw new Error(`Expected exactly ${gate.jobNames.join(' and ')} on pipeline ${pid}, got ${names.join(', ')}`)
   }
   return Object.fromEntries(jobs.map(j => [j.name, j]))
 }
@@ -216,7 +230,7 @@ async function mergeRequestFrame (frameName, waitText, height) {
       await I.waitForFunction(([sel, names]) => {
         const items = Array.from(document.querySelectorAll(sel)).map(el => el.textContent)
         return items.length === names.length && names.every(n => items.some(t => t.includes(n)))
-      }, [STAGE_JOB, [GATE_JOB, NO_CHEAT_JOB]], 30)
+      }, [STAGE_JOB, gate.jobNames], 30)
       await I.executeScript(() => document.activeElement && document.activeElement.blur())
       await settlePage(I, { quietMs: 500 })
       if (await I.grabNumberOfVisibleElements(STAGE_JOB) === 2) return
@@ -250,8 +264,8 @@ function gateLogFrame (frameName, job, { script = 'check-storyboard-coverage.sh'
 // docker:dind service, eight times per run, on the one shared runner slot).
 // The gates' own definitions and scripts are untouched, and the edit lands on
 // the fixture's main branch, so the story's diff never shows it.
-function trimFixturePipeline () {
-  const ci = `${FIXTURE_DIR}/.gitlab-ci.yml`
+function trimFixturePipeline (dir = FIXTURE_DIR) {
+  const ci = `${dir}/.gitlab-ci.yml`
   const kept = [
     '.config/gitlab/ci/before_script.yml',
     '.config/gitlab/ci/cache.yml',
@@ -265,7 +279,7 @@ function trimFixturePipeline () {
   const head = fs.readFileSync(ci, 'utf8').split(/^include:/m)[0]
   fs.writeFileSync(ci, `${head}include:\n${kept.map(f => `  - local: ${f}\n`).join('')}`)
 
-  const testYml = `${FIXTURE_DIR}/.config/gitlab/ci/devsecops/test.yml`
+  const testYml = `${dir}/.config/gitlab/ci/devsecops/test.yml`
   const lines = fs.readFileSync(testYml, 'utf8').split('\n')
   const from = lines.findIndex(l => /^test:\s*$/.test(l))
   const to = lines.findIndex((l, i) => i > from && /^[a-zA-Z][\w-]*:\s*$/.test(l))
@@ -274,10 +288,14 @@ function trimFixturePipeline () {
   fs.writeFileSync(testYml, lines.join('\n'))
 }
 
-const ownsScenario = (test) => Boolean(test && test.tags && test.tags.includes('@test-discipline'))
+const ownsScenario = (test) => Boolean(test && test.tags &&
+  (test.tags.includes('@test-discipline') || test.tags.includes('@storyboard-warning')))
 
 Before((test) => {
-  if (ownsScenario(test)) gate = { pids: [] }
+  if (!ownsScenario(test)) return
+  gate = test.tags.includes('@storyboard-warning')
+    ? { pids: [], dir: WARN_DIR, branch: WARN_BRANCH, jobNames: [NO_CHEAT_JOB, WARN_JOB] }
+    : { pids: [], jobNames: [NO_CHEAT_JOB, GATE_JOB] }
 })
 
 After(async (test) => {
@@ -285,6 +303,7 @@ After(async (test) => {
   if (gate.runner) await teardownScopedRunner(gate.runner, await getRootHeaders()).catch(() => {})
   if (gate.pub) await gate.pub.teardown()
   fs.rmSync(FIXTURE_DIR, { recursive: true, force: true })
+  fs.rmSync(WARN_DIR, { recursive: true, force: true })
   gate = {}
 })
 
@@ -450,5 +469,73 @@ storyboardStep(Then, 'the second check reads the change itself and names the lin
   ])
   await gateLogFrame('no-cheat-names-the-line', gate.jobs[NO_CHEAT_JOB], {
     script: 'check-no-cheat.sh', waitText: 'No-cheat gate'
+  })
+})
+
+// ---------------------------------------------------------------------------
+// @storyboard-warning: the generated projects' yellow light
+// ---------------------------------------------------------------------------
+//
+// A copier render of the working branch, as a project receives it, with one
+// storyboard on its main branch. Its pipeline is trimmed the same way as the
+// toolbox fixture: the merge-request guards only. The merge request changes the
+// product and brings no storyboard; the real `storyboard-warning` job judges it.
+
+storyboardStep(Given, 'a generated project with a storyboard gets a merge request that changes its product and brings no storyboard', async () => {
+  const root = await getRootHeaders()
+  fs.rmSync(WARN_DIR, { recursive: true, force: true })
+  renderProject({}, { dst: WARN_DIR })
+  fs.mkdirSync(`${WARN_DIR}/project/web`, { recursive: true })
+  fs.writeFileSync(`${WARN_DIR}/${WARN_PRODUCT_FILE}`, '<h1>Hello</h1>\n')
+  fs.mkdirSync(`${WARN_DIR}/project/tests/e2e/features`, { recursive: true })
+  fs.writeFileSync(`${WARN_DIR}/${WARN_CARD_FILE}`,
+    'Feature: Home page\n\n  Scenario: A visitor is greeted\n    Given a visitor opens the home page\n    Then the page says hello\n')
+  trimFixturePipeline(WARN_DIR)
+  gate.pub = await publishToGitLab(WARN_DIR, { message: 'chore: a project set up by the toolbox, with one storyboard' })
+  await updateProjectSettings(
+    gate.pub.projectName, { only_allow_merge_if_pipeline_succeeds: true, merge_method: 'ff' }, root
+  )
+
+  // The merge request: ONE product file changed, no scenario, no image.
+  fs.writeFileSync(`${WARN_DIR}/${WARN_PRODUCT_FILE}`, '<h1>Hello, teacher</h1>\n')
+  sh(`git checkout --quiet -b ${WARN_BRANCH}`)
+  push([WARN_PRODUCT_FILE], 'feat(web): greet the teacher on the home page')
+  const mr = await createMergeRequestWhenBranchExists(gate.pub.projectName, {
+    source_branch: WARN_BRANCH,
+    target_branch: 'main',
+    title: 'feat(web): greet the teacher on the home page',
+    description: 'The home page says hello to the teacher.',
+    remove_source_branch: true
+  }, gate.pub.headers)
+  if (mr.status >= 400) throw new Error(`Failed to open the merge request (status ${mr.status}): ${JSON.stringify(mr.data)}`)
+  gate.mrIid = mr.data.iid
+
+  gate.runner = await registerScopedRunner(I, gate.pub.projectName, root)
+  await waitPushSettled(1)
+  const status = await lastPipelineDone()
+
+  // Twin FIRST: one product file in the diff, a GREEN pipeline, and the warning
+  // job failed with the one exit code it is allowed, for the RIGHT reason.
+  await expectDiffPaths([WARN_PRODUCT_FILE])
+  const jobs = await gateJobs()
+  if (status !== 'success') throw new Error(`Expected the pipeline to stay green, it is ${status}`)
+  if (!jobs[WARN_JOB].allow_failure) throw new Error(`Expected ${WARN_JOB} to be allowed to fail`)
+  await expectJob(jobs[WARN_JOB], 'failed', ['The product changed and no storyboard came with it', WARN_PRODUCT_FILE])
+  await expectJob(jobs[NO_CHEAT_JOB], 'success')
+  gate.jobs = jobs
+
+  await GitLabUserPage.loginAs(process.env.TASK_GITLAB_LAMBDA_USER, process.env.TASK_GITLAB_LAMBDA_PASSWORD)
+  await changesFrame('warning-changes-without-card', WARN_PRODUCT_FILE, 460)
+})
+
+storyboardStep(Then, 'the pipeline passes with storyboard-warning in yellow, and the merge request can still be merged', async () => {
+  await expectMergeStatus('mergeable')
+  await mergeRequestFrame('warning-merge-allowed', 'Ready to merge', 585)
+})
+
+storyboardStep(Then, 'the yellow job names the file and says what a storyboard would add', async () => {
+  await expectJob(gate.jobs[WARN_JOB], 'failed', ['sentence to a scenario under project/', 'it never blocks the merge request'])
+  await gateLogFrame('warning-names-the-file', gate.jobs[WARN_JOB], {
+    script: 'check-storyboard-warning.sh', waitText: 'no storyboard came with it'
   })
 })
