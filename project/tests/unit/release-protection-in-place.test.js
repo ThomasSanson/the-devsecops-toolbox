@@ -25,7 +25,7 @@ const { execFileSync, spawn } = require('child_process')
 const REPO = fs.existsSync('/workspace/.config/glab/Taskfile.yml') ? '/workspace' : path.resolve(__dirname, '../../..')
 const SCRIPT = path.join(REPO, '.config/glab/release-protection.sh')
 const TOKEN = 'release-token-for-the-test'
-const RULES_PATH = '/api/v4/projects/group%2Fproject/protected_branches'
+const RULES_PATH = `/api/v4/projects/${encodeURIComponent('group/project')}/protected_branches`
 const RULE_PATH = `${RULES_PATH}/main`
 const GRAPHQL_PATH = '/api/graphql'
 const RULE_ID = 7
@@ -41,51 +41,59 @@ function rule ({ push = [level(0)], merge = [level(40)], codeOwner } = {}) {
   return found
 }
 
+const NOT_FOUND = { message: '404 Not found' }
+
+// POST /protected_branches: creates the rule, 409 when it exists.
+function createRule (state, query) {
+  if (state.rule) return [409, { message: "Protected branch 'main' already exists" }]
+  state.rule = rule({
+    push: [level(Number(query.get('push_access_level')))],
+    merge: [level(Number(query.get('merge_access_level')))]
+  })
+  state.rule.id = RULE_ID + 1
+  return [201, state.rule]
+}
+
+// branchRuleUpdate: replaces the push and merge levels of the same rule.
+function updateRule (state, input) {
+  if (state.refuse) return [200, { data: { branchRuleUpdate: { errors: ['Failed to update branch rule'] } } }]
+  if (!state.rule || input.id !== `gid://gitlab/Projects::BranchRule/${state.rule.id}`) {
+    return [200, { data: { branchRuleUpdate: null }, errors: [{ message: 'The resource that you are attempting to access does not exist' }] }]
+  }
+  const protection = input.branchProtection
+  state.rule.push_access_levels = protection.pushAccessLevels.map(l => level(l.accessLevel))
+  state.rule.merge_access_levels = protection.mergeAccessLevels.map(l => level(l.accessLevel))
+  state.rule.allow_force_push = protection.allowForcePush ?? false
+  if ('code_owner_approval_required' in state.rule) state.rule.code_owner_approval_required = protection.codeOwnerApprovalRequired ?? true
+  return [200, { data: { branchRuleUpdate: { errors: [] } } }]
+}
+
 // One protection rule, kept and changed the way GitLab does: GET reads it,
 // DELETE removes it, POST creates it (409 when it exists), and the GraphQL
 // mutation branchRuleUpdate replaces its push and merge levels in place.
+const ROUTES = {
+  [`GET ${RULE_PATH}`]: state => state.rule ? [200, state.rule] : [404, NOT_FOUND],
+  [`DELETE ${RULE_PATH}`]: state => {
+    state.rule = null
+    return [204]
+  },
+  [`POST ${RULES_PATH}`]: (state, request) => createRule(state, request.query),
+  [`POST ${GRAPHQL_PATH}`]: (state, request) => updateRule(state, JSON.parse(request.body).variables.input)
+}
+
 async function standInGitLab (initialRule, { refuse = false } = {}) {
-  const state = { rule: initialRule, requests: [] }
+  const state = { rule: initialRule, refuse, requests: [] }
   const server = http.createServer((request, response) => {
     let body = ''
     request.on('data', chunk => { body += chunk })
     request.on('end', () => {
-      const url = new URL(request.url, 'http://stand-in')
-      state.requests.push({ method: request.method, path: url.pathname, query: url.searchParams, body, token: request.headers['private-token'] })
-      const reply = (status, payload) => {
-        response.writeHead(status, { 'Content-Type': 'application/json' })
-        response.end(payload === undefined ? '' : JSON.stringify(payload))
-      }
-      if (url.pathname === RULE_PATH && request.method === 'GET') {
-        return state.rule ? reply(200, state.rule) : reply(404, { message: '404 Not found' })
-      }
-      if (url.pathname === RULE_PATH && request.method === 'DELETE') {
-        state.rule = null
-        return reply(204)
-      }
-      if (url.pathname === RULES_PATH && request.method === 'POST') {
-        if (state.rule) return reply(409, { message: "Protected branch 'main' already exists" })
-        state.rule = rule({
-          push: [level(Number(url.searchParams.get('push_access_level')))],
-          merge: [level(Number(url.searchParams.get('merge_access_level')))]
-        })
-        state.rule.id = RULE_ID + 1
-        return reply(201, state.rule)
-      }
-      if (url.pathname === GRAPHQL_PATH && request.method === 'POST') {
-        const input = JSON.parse(body).variables.input
-        if (refuse) return reply(200, { data: { branchRuleUpdate: { errors: ['Failed to update branch rule'] } } })
-        if (!state.rule || input.id !== `gid://gitlab/Projects::BranchRule/${state.rule.id}`) {
-          return reply(200, { data: { branchRuleUpdate: null }, errors: [{ message: 'The resource that you are attempting to access does not exist' }] })
-        }
-        const protection = input.branchProtection
-        state.rule.push_access_levels = protection.pushAccessLevels.map(l => level(l.accessLevel))
-        state.rule.merge_access_levels = protection.mergeAccessLevels.map(l => level(l.accessLevel))
-        state.rule.allow_force_push = protection.allowForcePush ?? false
-        if ('code_owner_approval_required' in state.rule) state.rule.code_owner_approval_required = protection.codeOwnerApprovalRequired ?? true
-        return reply(200, { data: { branchRuleUpdate: { errors: [] } } })
-      }
-      reply(404, { message: '404 Not found' })
+      const url = new URL(request.url, 'http://stand-in') // DevSkim: ignore DS137138 -- A base to read the request path, never fetched.
+      const seen = { method: request.method, path: url.pathname, query: url.searchParams, body, token: request.headers['private-token'] }
+      state.requests.push(seen)
+      const route = ROUTES[`${seen.method} ${seen.path}`] || (() => [404, NOT_FOUND])
+      const [status, payload] = route(state, seen)
+      response.writeHead(status, { 'Content-Type': 'application/json' })
+      response.end(payload === undefined ? '' : JSON.stringify(payload))
     })
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)) // DevSkim: ignore DS162092 -- The test's own stand-in API on loopback.
