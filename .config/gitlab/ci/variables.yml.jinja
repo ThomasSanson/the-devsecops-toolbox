@@ -14,6 +14,23 @@
     - if: *deployment_paths_configured
       when: never
 
+.deployment-only-with-scenario:
+  # The same choice as .deployment-only, for a job that only makes sense in a
+  # project with scenarios: every rule also asks for one, and a merge request
+  # outside deployment-only mode gets the job too.
+  rules:
+    - if: *deployment_paths_configured
+      changes: *protected_deployment_paths
+      exists: &project_scenarios
+        - project/**/*.feature
+    - if: *deployment_paths_configured
+      changes: *outside_deployment_paths
+      exists: *project_scenarios
+    - if: *deployment_paths_configured
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      exists: *project_scenarios
+
 .deployment-only-megalinter:
   rules:
     - if: *deployment_paths_configured

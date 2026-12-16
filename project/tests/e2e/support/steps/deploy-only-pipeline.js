@@ -31,7 +31,7 @@ const BROKEN_PYTHON = 'project/src/broken.py'
 const LINT_POLL_SECONDS = 2
 const CHECKS = ['code:all', 'code:betterleaks', 'code:commitizen-bump-dry', 'code:commitizen-check',
   'code:commitlint', 'code:megalinter', 'code:project', 'code:renovate-validate', 'release']
-const FULL = [...CHECKS, 'plan', 'build', 'test', 'deploy', 'operate', 'monitor', 'feedback', 'code:lizard', 'no-cheat']
+const FULL = [...CHECKS, 'plan', 'build', 'test', 'deploy', 'operate', 'monitor', 'feedback', 'code:lizard', 'no-cheat', 'storyboard-warning']
 let state
 
 function git (...args) {

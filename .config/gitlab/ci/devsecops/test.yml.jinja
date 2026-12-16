@@ -78,9 +78,7 @@ storyboard-warning:
     - bash .config/devsecops/scripts/check-storyboard-warning.sh
   allow_failure:
     exit_codes: [2]
-  # No .deployment-only here: its first rule runs a job on any change to the
-  # tests, and this one must stay off in a project with no scenario.
+  # A merge request that only changes deployment files has no product change to
+  # remind about, and a project with no scenario gets no job.
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      exists:
-        - project/**/*.feature
+    - !reference [.deployment-only-with-scenario, rules]
