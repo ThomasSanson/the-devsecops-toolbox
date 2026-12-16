@@ -34,7 +34,7 @@
 [![Given a release job on the main branch crashes mid-push while it still holds push access, then locks the main branch again on its way out](../../screenshots/base/02-daily-work/release-window/after-script-relock.webp)](../../screenshots/base/02-daily-work/release-window/after-script-relock.webp)
 
 Nobody may push straight to the main branch: every change goes through a reviewed merge request. The release job is the one exception, and this is its real log on GitLab, from the moment its new version is ready.
-The release job opens that exception, "Temporarily opening push access for Maintainers", and dies on "Could not resolve host" right after "Pushing tags and the version commit to main...". On its way out the release job takes the push access back itself, "Default branch protection restored (push\=No one).", and GitLab's after\_script, a cleanup step that runs on every outcome, runs task glab:release:lock-default-branch and takes it back a second time. The job still ends on a red Failed pill.
+The release job opens that exception, "Temporarily opening push access for Maintainers", and dies on "Could not resolve host" right after "Pushing tags and the version commit to main...". On its way out the release job takes the push access back itself, "Default branch protection restored (push\=No one).", and GitLab's after\_script, a cleanup step that runs on every outcome, runs task glab:release:lock-default-branch a second time. It finds the main branch already locked and writes nothing, "Default branch protection already strict (push\=No one): nothing written." The job still ends on a red Failed pill.
 
 <details>
 <summary>Command</summary>
@@ -51,7 +51,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<id>
 [![Then the main branch is locked again even though the release crashed](../../screenshots/base/02-daily-work/release-window/door-locked-after.webp)](../../screenshots/base/02-daily-work/release-window/door-locked-after.webp)
 
 GitLab's own settings for the main branch, opened after the crash. In the "Protected branches" table the main branch reads "Allowed to merge: Maintainers" and "Allowed to push and merge: No one".
-The crash left no push access behind: every change to the main branch goes through a reviewed merge request again.
+The crash left no push access behind: every change to the main branch goes through a reviewed merge request again. The release opened and closed this same rule, and never deleted it: without its rule, even for a second, the main branch would let a new pipeline start without its protected variables.
 
 <details>
 <summary>Command</summary>
