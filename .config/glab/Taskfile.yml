@@ -884,7 +884,7 @@ tasks:
         1. Skip if not in release push context
         2. Read the protected branch rule; leave it untouched when already strict
         3. Otherwise set push=No one on the same rule (GraphQL branchRuleUpdate,
-           GitLab 17.0+), or create the rule when it is missing. Never deleted.
+          GitLab 17.0+), or create the rule when it is missing. Never deleted.
     preconditions:
       - sh: command -v jq >/dev/null 2>&1
         msg: "❌ jq is not installed."
