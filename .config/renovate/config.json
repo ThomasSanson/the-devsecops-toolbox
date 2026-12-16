@@ -116,7 +116,10 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["^\\.config/publication/gitlab-ci\\.yml$"],
+      "fileMatch": [
+        "^\\.config/betterleaks/Taskfile\\.yml$",
+        "^\\.config/publication/gitlab-ci\\.yml$"
+      ],
       "matchStrings": ["ghcr\\.io/betterleaks/betterleaks:v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "betterleaks/betterleaks",
       "datasourceTemplate": "github-releases",

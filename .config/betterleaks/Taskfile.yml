@@ -3,11 +3,15 @@ version: "3"
 
 vars:
   TASK_BETTERLEAKS_ENABLED: '{{.TASK_BETTERLEAKS_ENABLED | default "true"}}'
-  TASK_BETTERLEAKS_IMAGE: '{{.TASK_BETTERLEAKS_IMAGE | default "ghcr.io/betterleaks/betterleaks:latest"}}'
+  TASK_BETTERLEAKS_IMAGE: '{{.TASK_BETTERLEAKS_IMAGE | default "ghcr.io/betterleaks/betterleaks:v1.8.1"}}'
   TASK_BETTERLEAKS_CONFIG: '{{.TASK_BETTERLEAKS_CONFIG | default ".config/betterleaks/config.toml"}}'
   TASK_BETTERLEAKS_REDACT: '{{.TASK_BETTERLEAKS_REDACT | default "100"}}'
   TASK_BETTERLEAKS_VERBOSE: '{{.TASK_BETTERLEAKS_VERBOSE | default "true"}}'
   TASK_BETTERLEAKS_CONTAINER_NAME: '{{.TASK_BETTERLEAKS_CONTAINER_NAME | default "betterleaks-container"}}'
+
+  # The image tag above is the version in .config/betterleaks/version, and
+  # Renovate moves both together. Never `latest`: on 15 December 2026 it became
+  # 2.0, whose command line has no `dir` and no `--staged` (#409).
 
   # Where the scanner runs (issue #225):
   #   docker (default) — inside a container, as it always has, so nothing
@@ -57,7 +61,7 @@ tasks:
 
       🔧 Variables:
         - TASK_BETTERLEAKS_ENABLED: Enable or disable betterleaks. Default: "true"
-        - TASK_BETTERLEAKS_IMAGE: Docker image for betterleaks. Default: "ghcr.io/betterleaks/betterleaks:latest"
+        - TASK_BETTERLEAKS_IMAGE: Docker image for betterleaks. Default: "ghcr.io/betterleaks/betterleaks:v1.8.1"
         - TASK_BETTERLEAKS_CONFIG: Path to betterleaks configuration file. Default: ".config/betterleaks/config.toml"
         - TASK_BETTERLEAKS_REDACT: Percentage of detected values hidden in scan output. Default: "100"
         - TASK_BETTERLEAKS_VERBOSE: Enable verbose output. Default: "true"
