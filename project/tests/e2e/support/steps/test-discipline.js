@@ -491,6 +491,13 @@ storyboardStep(Given, 'a generated project with a storyboard gets a merge reques
   fs.writeFileSync(`${WARN_DIR}/${WARN_CARD_FILE}`,
     'Feature: Home page\n\n  Scenario: A visitor is greeted\n    Given a visitor opens the home page\n    Then the page says hello\n')
   trimFixturePipeline(WARN_DIR)
+  // The render keeps the template's owner here, as the toolbox copy does above:
+  // align it, then make the repository on camera-free ground, so a git error
+  // reaches the trace instead of the publisher's one-line summary.
+  sh(`chown -R "$(id -u):$(id -g)" ${WARN_DIR}`, '/tmp')
+  sh('git init --quiet --initial-branch=main')
+  sh('git config user.email "e2e@test.local" && git config user.name "E2E" && git config core.hooksPath /dev/null')
+  sh('git add -A && git commit --quiet --no-verify -m "chore: a project set up by the toolbox, with one storyboard"')
   gate.pub = await publishToGitLab(WARN_DIR, { message: 'chore: a project set up by the toolbox, with one storyboard' })
   await updateProjectSettings(
     gate.pub.projectName, { only_allow_merge_if_pipeline_succeeds: true, merge_method: 'ff' }, root
