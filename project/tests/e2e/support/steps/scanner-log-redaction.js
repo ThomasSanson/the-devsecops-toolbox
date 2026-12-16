@@ -14,8 +14,20 @@ const { spawn, spawnSync, execFileSync } = require('child_process')
 const { renderProject, removeRendered } = require('../helpers/copierRender')
 const { stripAnsiEscapeSequences } = require('../helpers/docker')
 const { screenText, maskText, terminalOutputFrame } = require('../helpers/terminalRender')
-const { storyboardStep } = require('../../../../../.config/codeceptjs/storyboard')
+const { storyboardStep, tryTo } = require('../../../../../.config/codeceptjs/storyboard')
 const { I } = inject()
+
+// Temporary: one run captures every scan card the pinned image changes.
+// The last step of the story fails with their names, so the run stays red.
+const changedFrames = []
+const collecting = new Proxy(I, {
+  get (actor, name) {
+    if (name !== 'assertVisualMatch') return actor[name]
+    return async (frame, ...rest) => {
+      if (!await tryTo(() => actor.assertVisualMatch(frame, ...rest))) changedFrames.push(frame)
+    }
+  }
+})
 
 const SECRET = ['Zt7k', 'Q2mV', '9pL4', 'xR8w'].join('')
 const TASKS = { full: 'scan-full', staged: 'protect', branch: 'scan-branch' }
@@ -97,7 +109,7 @@ function display (result) {
 
 // One column per project: each command line, then its output.
 async function frame (name, scopes, results) {
-  await terminalOutputFrame(I, name, projects.map(project => ({
+  await terminalOutputFrame(collecting, name, projects.map(project => ({
     title: TITLES[project.mode],
     text: scopes.map(scope => {
       const result = results[scope].find(r => r.project === project)
@@ -297,7 +309,10 @@ storyboardStep(Then, 'full scans block the secret and redact its value in both m
   await frame('full-blocked', ['full'], blocked)
 })
 storyboardStep(Then, 'staged scans block the secret and redact its value in both modes', () => frame('staged-blocked', ['staged'], blocked))
-storyboardStep(Then, 'branch scans block the secret and redact its value in both modes', () => frame('branch-blocked', ['branch'], blocked))
+storyboardStep(Then, 'branch scans block the secret and redact its value in both modes', async () => {
+  await frame('branch-blocked', ['branch'], blocked)
+  if (changedFrames.length) throw new Error(`Frames that differ from their baseline:\n${changedFrames.join('\n')}`)
+})
 
 // @vendor-allowlist — one project with the default answers, so the Docker
 // scanner: the same made-up password in the project's own code and in a
