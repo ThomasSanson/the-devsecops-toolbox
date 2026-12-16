@@ -66,7 +66,7 @@ while IFS= read -r f; do
   elif [[ "$f" =~ $PRODUCT_RE ]] && ! [[ "$f" =~ $DOC_RE ]]; then
     product+=("$f")
   fi
-done <<< "${diff_output}"
+done <<<"${diff_output}"
 
 if [ "${#product[@]}" -eq 0 ]; then
   echo -e "${GREEN}✅ Nothing changed under project/, nothing to show.${NC}"
