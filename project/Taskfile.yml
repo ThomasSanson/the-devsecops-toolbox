@@ -177,6 +177,17 @@ tasks:
         --test-reporter-destination=tmp/git-fetch-tests/results-git-fetch-retry.xml
         project/tests/unit/git-fetch-retry.test.js
 
+  project:test:glab:release-protection:
+    desc: Verify the release opens and locks the default branch on its existing rule, never deleting it, and writes nothing when it is already strict
+    cmds:
+      - rm -rf project/tests/unit/_output/junit
+      - mkdir -p project/tests/unit/_output/junit
+      - >-
+        node --test --test-reporter=spec --test-reporter=junit
+        --test-reporter-destination=stdout
+        --test-reporter-destination=project/tests/unit/_output/junit/results-release-protection.xml
+        project/tests/unit/release-protection-in-place.test.js
+
   project:build:gitlab:
     desc: Build tests component (gitlab)
     cmds:
