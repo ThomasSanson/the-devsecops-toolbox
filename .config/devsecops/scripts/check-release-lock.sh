@@ -6,8 +6,9 @@
 #
 # DESCRIPTION:
 #   The release temporarily opens push access to the default branch to push the
-#   version commit, then re-locks it. Four invariants keep that door from being
-#   left open, and keep the push from happening too early:
+#   version commit, then re-locks it. Five invariants keep that door from being
+#   left open, keep the push from happening too early, and keep the branch from
+#   ever being unprotected:
 #
 #     1. A restore_branch_protection trap must fire on the way out. It must be
 #        `trap ... EXIT` and NOTHING more: `task release` runs under go-task's
@@ -29,9 +30,17 @@
 #        seen for real on 23.0.54. So `default:` must run `push-release` (bump,
 #        nothing pushed), then `:project:release` (build and publish), then
 #        `push`, and `push-release:` must contain no `git push` of its own.
+#     5. The protection rule is changed in place, never deleted. Releases used
+#        to delete it and create it again, because GitLab CE has no REST call
+#        that changes who can push on an existing rule. In that gap GitLab saw
+#        the branch unprotected: a pipeline born then ran without its protected
+#        variables, and GitLab cached "not protected" for up to a day (issue
+#        #295). The release `push:` opens and the lock task closes the rule
+#        through .config/glab/release-protection.sh, and none of them, nor the
+#        script, sends a DELETE.
 #
-#   This guard asserts all four across the release Taskfile (and its .jinja
-#   twin when present) and the release CI job.
+#   This guard asserts all five across the release Taskfile (and its .jinja
+#   twin when present), the lock task, its script and the release CI job.
 #
 # USAGE:
 #   bash check-release-lock.sh
@@ -135,6 +144,43 @@ for tf in "${release_taskfiles[@]}"; do
     pass "$rel: push-release: pushes nothing to the remote"
   fi
 done
+
+# 5. Changed in place, never deleted. A DELETE is any curl or glab call whose
+#    method is DELETE; the script builds its method from a variable, so its own
+#    calls never spell one out.
+deletes_rule() { printf '%s\n' "$1" | grep -qiE -- '(--request|-X|--method)[ =]+"?DELETE'; }
+glab_taskfile="$PROJECT_ROOT/.config/glab/Taskfile.yml"
+protection_script="$PROJECT_ROOT/.config/glab/release-protection.sh"
+for tf in "${release_taskfiles[@]}"; do
+  [ -f "$tf" ] || continue
+  rel="${tf#"$PROJECT_ROOT"/}"
+  push_body="$(awk '/^  push:/ {found = 1; next} /^  [a-zA-Z]/ {if (found) exit} found' "$tf")"
+  if deletes_rule "$push_body"; then
+    fail "$rel: push: deletes the protection rule; open it in place with release-protection.sh open (issue #295)"
+  elif ! echo "$push_body" | grep -qF 'release-protection.sh" open'; then
+    fail "$rel: push: must open the default branch with release-protection.sh open"
+  else
+    pass "$rel: push: opens the default branch on its existing rule, never deleting it"
+  fi
+done
+lock_body=""
+[ -f "$glab_taskfile" ] && lock_body="$(awk '/^  release:lock-default-branch:/ {found = 1; next} /^  [a-zA-Z]/ {if (found) exit} found' "$glab_taskfile")"
+if [ -z "$lock_body" ]; then
+  fail ".config/glab/Taskfile.yml: release:lock-default-branch: not found"
+elif deletes_rule "$lock_body"; then
+  fail ".config/glab/Taskfile.yml: release:lock-default-branch: deletes the protection rule; lock it in place with release-protection.sh lock (issue #295)"
+elif ! echo "$lock_body" | grep -qF 'release-protection.sh" lock'; then
+  fail ".config/glab/Taskfile.yml: release:lock-default-branch: must lock the default branch with release-protection.sh lock"
+else
+  pass ".config/glab/Taskfile.yml: release:lock-default-branch: locks the default branch on its existing rule, never deleting it"
+fi
+if [ ! -f "$protection_script" ]; then
+  fail ".config/glab/release-protection.sh not found"
+elif deletes_rule "$(cat "$protection_script")"; then
+  fail ".config/glab/release-protection.sh deletes the protection rule (issue #295)"
+else
+  pass ".config/glab/release-protection.sh never deletes the protection rule"
+fi
 
 echo ""
 if [ "$errors" -eq 0 ]; then

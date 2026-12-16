@@ -13,6 +13,9 @@
  * `trap restore_branch_protection EXIT` inside `task release` and the
  * `after_script: task glab:release:lock-default-branch` (no `|| true`) plus
  * `resource_group: release` in .config/gitlab/ci/devsecops/release.yml.
+ * The release opens and locks main on its existing rule, never deleting it
+ * (issue #295): the rule keeps its id through the release, and the
+ * after_script finds it already locked and writes nothing.
  *
  * Chapter 2 — the same project releases again, this time with a publish step
  * that cannot work (issue #221: a release once pushed its tag, then died
@@ -128,8 +131,8 @@ function lambdaUser () {
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // Current push access level on main: 40 (Maintainers) while the release holds
-// the push window open, 0 (No one) when it is locked, null during the brief
-// delete/recreate flip the re-lock does. Reuses caller headers when given.
+// the push window open, 0 (No one) when it is locked, null when main has no
+// rule at all. Reuses caller headers when given.
 async function pushAccessLevel (projectName, headers) {
   const h = headers || await getRootHeaders()
   const res = await freshGet(
@@ -139,6 +142,17 @@ async function pushAccessLevel (projectName, headers) {
   if (levels.some(l => l.access_level === 40)) return 40
   if (levels.some(l => l.access_level === 0)) return 0
   return null
+}
+
+// The id of main's protection rule. Deleting the rule and creating it again
+// gives a new id, so the same id before and after a release proves the release
+// never deleted it, not even for the second a pipeline needs to start without
+// its protected variables (issue #295).
+async function protectionRuleId (projectName, headers) {
+  const res = await freshGet(
+    `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/protected_branches/main`, headers
+  )
+  return (res.data && res.data.id) || null
 }
 
 // main is protected the way the toolbox leaves it at rest: nobody may push
@@ -550,6 +564,7 @@ let tokenId = null
 let lambdaHeaders = null
 let runner = null
 let pushToken = null
+let ruleBeforeRelease = null
 let relaunch = null
 
 const ownsScenario = (test) => Boolean(test && test.tags && test.tags.includes('@release-window'))
@@ -633,6 +648,8 @@ storyboardStep(Given, 'a release job on the main branch crashes mid-push while i
   await GitLabUserPage.loginAs(process.env.TASK_GITLAB_LAMBDA_USER, process.env.TASK_GITLAB_LAMBDA_PASSWORD)
 
   runner = await registerScopedRunner(I, PROJECT_NAME, rootHeaders)
+  ruleBeforeRelease = await protectionRuleId(PROJECT_NAME, rootHeaders)
+  if (!ruleBeforeRelease) throw new Error('The main branch has no protection rule before the release')
   const { jobId, trace } = await runRelease(rootHeaders, 'on its refused push')
 
   // Twins, in the order the card reads: the release opened the push window,
@@ -640,14 +657,15 @@ storyboardStep(Given, 'a release job on the main branch crashes mid-push while i
   for (const line of ['Temporarily opening push access for Maintainers', 'Pushing tags and the version commit to main', 'Could not resolve host']) {
     if (!trace.includes(line)) throw new Error(`Expected "${line}" in the crashed release's log, trace:\n${trace}`)
   }
-  // ...then re-locked the main branch twice: its own EXIT trap first, then
-  // GitLab's after_script. A bare includes() would be satisfied by the trap
-  // alone and never prove the after_script ran.
+  // ...then re-locked the main branch with its own EXIT trap. GitLab's
+  // after_script checked it a second time, found it already locked and wrote
+  // nothing: a lock that rewrites a strict rule is a write for nothing.
   const afterScript = trace.search(/Running after_script/)
   const RESTORED = 'Default branch protection restored'
+  const STRICT = 'Default branch protection already strict (push=No one): nothing written.'
   if (afterScript === -1 || trace.indexOf(RESTORED) === -1 || trace.indexOf(RESTORED) > afterScript ||
-      trace.indexOf(RESTORED, afterScript) === -1) {
-    throw new Error(`Expected the protection restored once by the release itself, then again by the after_script, trace:\n${trace}`)
+      trace.indexOf(RESTORED, afterScript) !== -1 || trace.indexOf(STRICT, afterScript) === -1) {
+    throw new Error(`Expected the protection restored once by the release itself, then found already strict by the after_script, trace:\n${trace}`)
   }
   // The push token sits in an unmasked variable and in the remote URL the push
   // failed on: the log must not print it.
@@ -671,6 +689,11 @@ storyboardStep(Then, 'the main branch is locked again even though the release cr
     throw new Error(`main did not re-lock (push=No one) after the crashed release; push level=${level}`)
   }
   await assertMainProtected(PROJECT_NAME)
+  // Opened then locked again on the same rule: never deleted (issue #295).
+  const ruleAfterRelease = await protectionRuleId(PROJECT_NAME, rootHeaders)
+  if (ruleAfterRelease !== ruleBeforeRelease) {
+    throw new Error(`The release replaced the protection rule of main (id ${ruleBeforeRelease} before, ${ruleAfterRelease} after): it must change it in place`)
+  }
 
   // The repository settings, their "Protected branches" section opened the way
   // a reader clicks it, and brought to the top of the card.

@@ -200,24 +200,6 @@ tasks:
             REMOTE_PROTOCOL="http"
           fi
 
-          PROJECT_PATH_ENCODED=$(printf '%s' "$PROJECT_PATH" | jq -sRr @uri)
-          BRANCH_ENCODED=$(printf '%s' "$BRANCH" | jq -sRr @uri)
-
-          set_branch_protection() {
-            local push_level="$1"
-            curl --silent --show-error --fail \
-              --request DELETE \
-              --header "PRIVATE-TOKEN: ${TOKEN}" \
-              "${API_URL}/projects/${PROJECT_PATH_ENCODED}/protected_branches/${BRANCH_ENCODED}" \
-              >/dev/null 2>&1 || true
-
-            curl --silent --show-error --fail \
-              --request POST \
-              --header "PRIVATE-TOKEN: ${TOKEN}" \
-              "${API_URL}/projects/${PROJECT_PATH_ENCODED}/protected_branches?name=${BRANCH}&merge_access_level=40&push_access_level=${push_level}" \
-              >/dev/null
-          }
-
           restore_branch_protection() {
             echo "🔒 Restoring branch protection (push=No one)..."
             set +e
@@ -233,7 +215,9 @@ tasks:
           trap restore_branch_protection EXIT
 
           echo "🔓 Temporarily opening push access for Maintainers..."
-          set_branch_protection 40
+          # On the same rule, never deleted: a rule deleted for a second lets a
+          # pipeline start without its protected variables (issue #295).
+          bash "{{.TASKFILE_DIR}}/../glab/release-protection.sh" open "$PROJECT_PATH" "$BRANCH"
 
           echo "🔐 Using the Commitizen token for this ${REMOTE_PROTOCOL^^} push only, never in the remote URL..."
 
