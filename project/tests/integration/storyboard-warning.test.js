@@ -1,3 +1,4 @@
+// cspell:ignore WEBPVP
 /**
  * The storyboard warning of the generated projects: on a merge request that
  * changes the product under project/ and brings no Gherkin scenario and no
