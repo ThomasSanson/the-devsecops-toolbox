@@ -105,7 +105,7 @@ const { runTaskInRepo } = require('../helpers/workspaceRepo')
 const { renderProject } = require('../helpers/copierRender')
 const { stripAnsi } = require('../helpers/capturedOutput')
 const { gitlabUrl, gitlabFrame, jobLogFrame, settlePage } = require('../helpers/gitlabCard')
-const { storyboardStep } = require('../../../../../.config/codeceptjs/storyboard')
+const { storyboardStep, tryTo } = require('../../../../../.config/codeceptjs/storyboard')
 
 const PROJECT_NAME = 'e2e-release-crash'
 // "exit code N" / "exit status N": N is whatever the runner and go-task
@@ -529,8 +529,20 @@ async function runRelease (rootHeaders, why, { status = 'failed', whileQueued = 
 // The release job's page, its log from RELEASE_CUT down to the end of the job.
 // A push prints the old and new commit of the branch it moved, abbreviated.
 // `fold` closes GitLab's own log sections the card is not about.
+// Temporary: one run captures every job card the in-place lock changes.
+// The last step of the story fails with their names, so the run stays red.
+const changedFrames = []
+const collecting = new Proxy(I, {
+  get (actor, name) {
+    if (name !== 'assertVisualMatch') return actor[name]
+    return async (frame, ...rest) => {
+      if (!await tryTo(() => actor.assertVisualMatch(frame, ...rest))) changedFrames.push(frame)
+    }
+  }
+})
+
 function releaseJobCard (frameName, jobId, { fold = [] } = {}) {
-  return jobLogFrame(I, frameName, PROJECT_NAME, jobId, {
+  return jobLogFrame(collecting, frameName, PROJECT_NAME, jobId, {
     from: RELEASE_CUT,
     masks: [...EXIT_CODE_MASKS, [/\b[0-9a-f]{7,}\.\.[0-9a-f]{7,}\b/, '<sha>..<sha>']],
     fold
@@ -888,7 +900,7 @@ storyboardStep(Then, "the release job's copy of the project still points at GitL
     throw new Error(`Expected the release to leave the runner's remote URL in the job's clone, got: ${remote.split(pushToken).join('<push token>') || '(no remote printed)'}`)
   }
 
-  await jobLogFrame(I, 'remote-without-push-token', PROJECT_NAME, relaunch.jobId, {
+  await jobLogFrame(collecting, 'remote-without-push-token', PROJECT_NAME, relaunch.jobId, {
     from: `$ ${REMOTE_CHECK}`,
     fold: ['Saving cache']
   })
@@ -954,4 +966,5 @@ storyboardStep(Then, "a merge request pipeline still runs the project's release 
   if (names.join(',') !== '0.2.0') throw new Error(`Expected the tag 0.2.0 alone after the merge request's release, got: ${names.join(', ')}`)
 
   await releaseJobCard('merge-request-dry-run', jobId, { fold: ['Saving cache'] })
+  if (changedFrames.length) throw new Error(`Frames that differ from their baseline:\n${changedFrames.join('\n')}`)
 })
