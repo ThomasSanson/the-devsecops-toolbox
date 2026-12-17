@@ -84,7 +84,6 @@ const TERMINAL = ['success', 'failed', 'canceled', 'skipped']
 // @storyboard-warning: a generated project, its one storyboard on main, and a
 // merge request that changes the product beside it.
 const WARN_JOB = 'storyboard-warning'
-const WARN_DIR = '/tmp/e2e-storyboard-warning-repo'
 const WARN_BRANCH = 'greet-the-teacher'
 const WARN_PRODUCT_FILE = 'project/web/index.html'
 const WARN_CARD_FILE = 'project/tests/e2e/features/home.feature'
@@ -294,7 +293,7 @@ const ownsScenario = (test) => Boolean(test && test.tags &&
 Before((test) => {
   if (!ownsScenario(test)) return
   gate = test.tags.includes('@storyboard-warning')
-    ? { pids: [], dir: WARN_DIR, branch: WARN_BRANCH, jobNames: [NO_CHEAT_JOB, WARN_JOB] }
+    ? { pids: [], branch: WARN_BRANCH, jobNames: [NO_CHEAT_JOB, WARN_JOB] }
     : { pids: [], jobNames: [NO_CHEAT_JOB, GATE_JOB] }
 })
 
@@ -303,7 +302,7 @@ After(async (test) => {
   if (gate.runner) await teardownScopedRunner(gate.runner, await getRootHeaders()).catch(() => {})
   if (gate.pub) await gate.pub.teardown()
   fs.rmSync(FIXTURE_DIR, { recursive: true, force: true })
-  fs.rmSync(WARN_DIR, { recursive: true, force: true })
+  if (gate.dir) fs.rmSync(gate.dir, { recursive: true, force: true })
   gate = {}
 })
 
@@ -483,28 +482,30 @@ storyboardStep(Then, 'the second check reads the change itself and names the lin
 
 storyboardStep(Given, 'a generated project with a storyboard gets a merge request that changes its product and brings no storyboard', async () => {
   const root = await getRootHeaders()
-  fs.rmSync(WARN_DIR, { recursive: true, force: true })
-  renderProject({}, { dst: WARN_DIR })
-  fs.mkdirSync(`${WARN_DIR}/project/web`, { recursive: true })
-  fs.writeFileSync(`${WARN_DIR}/${WARN_PRODUCT_FILE}`, '<h1>Hello</h1>\n')
-  fs.mkdirSync(`${WARN_DIR}/project/tests/e2e/features`, { recursive: true })
-  fs.writeFileSync(`${WARN_DIR}/${WARN_CARD_FILE}`,
+  // A fresh render of its own, as the other scenarios that publish one do.
+  gate.dir = renderProject()
+  const dir = gate.dir
+  fs.mkdirSync(`${dir}/project/web`, { recursive: true })
+  fs.writeFileSync(`${dir}/${WARN_PRODUCT_FILE}`, '<h1>Hello</h1>\n')
+  fs.mkdirSync(`${dir}/project/tests/e2e/features`, { recursive: true })
+  fs.writeFileSync(`${dir}/${WARN_CARD_FILE}`,
     'Feature: Home page\n\n  Scenario: A visitor is greeted\n    Given a visitor opens the home page\n    Then the page says hello\n')
-  trimFixturePipeline(WARN_DIR)
-  // The render keeps the template's owner here, as the toolbox copy does above:
-  // align it, then make the repository on camera-free ground, so a git error
-  // reaches the trace instead of the publisher's one-line summary.
-  sh(`chown -R "$(id -u):$(id -g)" ${WARN_DIR}`, '/tmp')
+  trimFixturePipeline(dir)
+  // The repository is made here, where a git error reaches the trace with its
+  // own words, then checked the way the publisher checks it.
   sh('git init --quiet --initial-branch=main')
   sh('git config user.email "e2e@test.local" && git config user.name "E2E" && git config core.hooksPath /dev/null')
   sh('git add -A && git commit --quiet --no-verify -m "chore: a project set up by the toolbox, with one storyboard"')
-  gate.pub = await publishToGitLab(WARN_DIR, { message: 'chore: a project set up by the toolbox, with one storyboard' })
+  const top = sh('git rev-parse --show-toplevel')
+  if (fs.realpathSync(top) !== fs.realpathSync(dir)) throw new Error(`The render ${dir} sits in the repository ${top}`)
+  sh('git rev-parse --verify HEAD')
+  gate.pub = await publishToGitLab(dir, { message: 'chore: a project set up by the toolbox, with one storyboard' })
   await updateProjectSettings(
     gate.pub.projectName, { only_allow_merge_if_pipeline_succeeds: true, merge_method: 'ff' }, root
   )
 
   // The merge request: ONE product file changed, no scenario, no image.
-  fs.writeFileSync(`${WARN_DIR}/${WARN_PRODUCT_FILE}`, '<h1>Hello, teacher</h1>\n')
+  fs.writeFileSync(`${dir}/${WARN_PRODUCT_FILE}`, '<h1>Hello, teacher</h1>\n')
   sh(`git checkout --quiet -b ${WARN_BRANCH}`)
   push([WARN_PRODUCT_FILE], 'feat(web): greet the teacher on the home page')
   const mr = await createMergeRequestWhenBranchExists(gate.pub.projectName, {
