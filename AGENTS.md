@@ -139,7 +139,7 @@ Every code change MUST follow this cycle:
 | 8    | Quality check                  | `task devsecops:code:verify`                    | PASS          |
 | 9    | Full test suite                | `task devsecops:test:verify`                    | ALL PASS      |
 
-Step 1 accepts a Gherkin scenario or a unit test whose name starts with the tag.
+Step 1: if the user will see something different, backend text included, add one storyboard card that runs the changed code, with its reference image; unit tests cover the cases. If the test setup cannot run that code, say so in the merge request. If nothing visible changes, or the project has no storyboards, a unit test whose name starts with the tag is enough.
 A pytest test carries the tag by its name: `@date-figee` is `test_date_figee`.
 `task test` hands the tag to each runner in its own words, CodeceptJS through `codeceptjs:docker` and pytest through `pytest:run`, and a runner with no test for the tag starts nothing.
 A `--grep` regular expression, and every other word given after `--`, reaches CodeceptJS unchanged.
@@ -151,7 +151,7 @@ orchestrator delegating to a cheaper model must check — is one page:
 [`.agents/rules/ai-delegation.md`](.agents/rules/ai-delegation.md).
 
 Gherkin scenarios are written in the language configured for the project.
-A visual-regression E2E engine (CodeceptJS + Gherkin, with a storyboard helper) ships under `.config/codeceptjs/`; use its sample config to wire up `project/tests/` if you want visual E2E coverage.
+A visual-regression E2E engine (CodeceptJS + Gherkin, with a storyboard helper) ships under `.config/codeceptjs/`; storyboards live beside the project's `codecept.conf.js`, and its sample config starts a first one.
 
 ---
 
@@ -174,7 +174,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org), enfo
 
 ### ⚠️ Ask First
 
-- Before modifying existing test files
+- Before modifying existing test files (adding a storyboard card needs no permission)
 - Before adding new dependencies
 - Before modifying CI/CD configuration (`.gitlab-ci.yml`)
 - Before removing any file

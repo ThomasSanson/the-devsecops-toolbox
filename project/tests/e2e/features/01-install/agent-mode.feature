@@ -48,6 +48,9 @@ Feature: Installing only the AI agent files (agent mode)
     # Note: The same GitLab page as the first card. The table now lists .agents, .claude/skills, AGENTS.md and CLAUDE.md on the commit "chore: install the AI agent guardrails", and README.md is still on "Initial commit".
     # Note: The Files panel opens .agents and its skills: sixteen of them, each a folder with its instructions. The .claude/skills row is where the AI tools that only look there find the same skills.
     Then GitLab shows the AI agent files beside the README on the main branch, and nothing else
+    # Note: GitLab opens the source of AGENTS.md on the main branch, at the line it highlights: step 1 of the test-first cycle.
+    # Note: It asks for one storyboard card with its reference image when the user will see something different, backend text included. A unit test alone is enough only when nothing visible changes or the project has no storyboards.
+    And AGENTS.md on GitLab asks for a storyboard card when the user will see a change
     # Chapter: Installing again later
     # Note: Later, the developer runs the same installer again to get the latest AI agent files, with the same two answers. It says "Agent mode installed." as it did the first time.
     # Note: Right below, the developer types `ls -A1 .agents && git status`. The folder still holds only rules and skills, with no second .agents folder inside it, and git says "nothing to commit, working tree clean": the files are the ones already on the main branch.

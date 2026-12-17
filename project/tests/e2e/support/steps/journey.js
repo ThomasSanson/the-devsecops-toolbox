@@ -815,6 +815,24 @@ storyboardStep(Then, 'GitLab shows the AI agent files beside the README on the m
   await assertNoOpenMr()
 })
 
+// The rule an AI assistant reads before it writes a test, on the page a
+// developer opens: GitLab scrolls to the #L line and highlights it. The twin:
+// the file on the main branch carries the storyboard rule, and the old rule
+// that let a unit test stand in for it is gone.
+const STORYBOARD_RULE = 'Step 1: if the user will see something different, backend text included, add one storyboard card'
+const OLD_STEP_1_RULE = 'Step 1 accepts a Gherkin scenario or a unit test'
+storyboardStep(Then, 'AGENTS.md on GitLab asks for a storyboard card when the user will see a change', async () => {
+  const agents = await rawFile('AGENTS.md', 'main')
+  const line = agents.split('\n').findIndex(text => text.startsWith(STORYBOARD_RULE)) + 1
+  if (!line) throw new Error(`Expected AGENTS.md on the main branch to hold "${STORYBOARD_RULE}"`)
+  if (agents.includes(OLD_STEP_1_RULE)) throw new Error(`Expected AGENTS.md on the main branch to drop "${OLD_STEP_1_RULE}"`)
+  // ?plain=1: GitLab renders a Markdown file by default, and only the source view numbers its lines.
+  const page = gitlabUrl.file(global.journeyProjectName, 'main', 'AGENTS.md', [line]).replace('#L', '?plain=1#L')
+  await gitlabFrame(I, 'agent-mode-agents-md-storyboard-rule', page, {
+    waitText: 'storyboard card'
+  })
+})
+
 // The names one folder of the main branch holds on GitLab, sorted.
 async function remoteNames (dir) {
   const res = await listRepositoryTree(global.journeyProjectName, await getRootHeaders(), `?ref=main&path=${encodeURIComponent(dir)}&per_page=100`)
