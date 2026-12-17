@@ -1,11 +1,11 @@
-# Installing only the AI agent files (agent mode)
+# Saying no to the full framework installs only the AI agent files
 
-**Scenario:** Saying no to the full framework installs only the AI agent files
+**Feature:** Installing only the AI agent files (agent mode)
 
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 10 steps · 10 frames
+> 11 steps · 11 frames
 
 **On this page**
 
@@ -32,14 +32,7 @@
 GitLab's page for the main branch of a brand-new project. The Files panel on the left lists one file, README.md, and the table shows it on the commit "Initial commit".
 The project's random name shows as "project", and dates and avatars are hidden, so the picture is the same on every run.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/tree/main
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/tree/main`
 
 </td>
 <td width="50%" valign="top">
@@ -49,14 +42,7 @@ http://gitlab/<lambda-user>/<project>/-/tree/main
 The terminal, from the typed installer command down. The installer lists its two choices, "Complete framework" and "Choose components", then asks "Install the complete DevSecOps framework?".
 The developer has moved to the answer "Choose components", the highlighted button, and is about to press Enter.
 
-<details>
-<summary>Command</summary>
-
-```shell
-curl -fsSL https://gitlab.com/digital-commons/devsecops/the-devsecops-toolbox/-/raw/main/.config/devsecops/install.sh -o /tmp/devsecops-install.sh && bash /tmp/devsecops-install.sh
-```
-
-</details>
+`curl -fsSL https://gitlab.com/digital-commons/devsecops/the-devsecops-toolbox/-/raw/main/.config/devsecops/install.sh -o /tmp/devsecops-install.sh && bash /tmp/devsecops-install.sh`
 
 </td>
 </tr>
@@ -115,14 +101,7 @@ The developer presses Enter on the checklist as it is, and the checklist clears 
 Agent mode leaves the commit to the developer. The same terminal, cleared, then one typed line: it adds the new files, commits them as "chore: install the AI agent guardrails" and pushes them to the main branch on GitLab.
 Git answers "Your branch is up to date with 'origin/main'." and "nothing to commit, working tree clean": everything is on GitLab now.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git add -A && git commit -q -m "chore: install the AI agent guardrails" && git push -q origin main && git status
-```
-
-</details>
+`git add -A && git commit -q -m "chore: install the AI agent guardrails" && git push -q origin main && git status`
 
 </td>
 <td width="50%" valign="top">
@@ -136,6 +115,36 @@ The Files panel opens .agents and its skills: sixteen of them, each a folder wit
 </tr>
 </table>
 
+<table width="100%">
+<tr>
+<th width="50%">
+
+**7. And AGENTS.md on GitLab asks for a storyboard card when the user will see a change**
+
+</th>
+<th width="50%">
+
+
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![And AGENTS.md on GitLab asks for a storyboard card when the user will see a change](../../screenshots/base/01-install/agent-mode-only/agent-mode-agents-md-storyboard-rule.webp)](../../screenshots/base/01-install/agent-mode-only/agent-mode-agents-md-storyboard-rule.webp)
+
+GitLab opens the source of AGENTS.md on the main branch, at the line it highlights: step 1 of the test-first cycle.
+It asks for one storyboard card with its reference image when the user will see something different, backend text included. A unit test alone is enough only when nothing visible changes or the project has no storyboards.
+
+</td>
+<td width="50%" valign="top">
+
+
+
+</td>
+</tr>
+</table>
+
 <a name="storyboard-chapter-1"></a>
 
 ## Installing again later
@@ -144,7 +153,7 @@ The Files panel opens .agents and its skills: sixteen of them, each a folder wit
 <tr>
 <th width="50%">
 
-**7. When the developer runs the installer again later, git finds nothing to commit**
+**8. When the developer runs the installer again later, git finds nothing to commit**
 
 </th>
 <th width="50%">
@@ -161,14 +170,7 @@ The Files panel opens .agents and its skills: sixteen of them, each a folder wit
 Later, the developer runs the same installer again to get the latest AI agent files, with the same two answers. It says "Agent mode installed." as it did the first time.
 Right below, the developer types \`ls -A1 .agents &amp;&amp; git status\`. The folder still holds only rules and skills, with no second .agents folder inside it, and git says "nothing to commit, working tree clean": the files are the ones already on the main branch.
 
-<details>
-<summary>Command</summary>
-
-```shell
-bash /tmp/devsecops-install.sh
-```
-
-</details>
+`bash /tmp/devsecops-install.sh`
 
 </td>
 <td width="50%" valign="top">
@@ -187,12 +189,12 @@ bash /tmp/devsecops-install.sh
 <tr>
 <th width="50%">
 
-**8. Given the main branch still keeps the AI agent files in the old .agent folder, with a rule the team added**
+**9. Given the main branch still keeps the AI agent files in the old .agent folder, with a rule the team added**
 
 </th>
 <th width="50%">
 
-**9. When the developer runs the installer over the old folder and pushes the result to the main branch**
+**10. When the developer runs the installer over the old folder and pushes the result to the main branch**
 
 </th>
 </tr>
@@ -211,14 +213,7 @@ GitLab's page for the main branch, the Files panel open on .agent, its rules and
 
 The developer runs the installer once more, with the same answers. Then one typed line commits what it changed and pushes it to the main branch, and git ends on "nothing to commit, working tree clean".
 
-<details>
-<summary>Command</summary>
-
-```shell
-git add -A && git commit -q -m "chore: move the AI files to .agents" && git push -q origin main && git status
-```
-
-</details>
+`git add -A && git commit -q -m "chore: move the AI files to .agents" && git push -q origin main && git status`
 
 </td>
 </tr>
@@ -228,7 +223,7 @@ git add -A && git commit -q -m "chore: move the AI files to .agents" && git push
 <tr>
 <th width="50%">
 
-**10. Then GitLab shows the team's rule in .agents/rules, and no .agent folder is left on the main branch**
+**11. Then GitLab shows the team's rule in .agents/rules, and no .agent folder is left on the main branch**
 
 </th>
 <th width="50%">
@@ -269,6 +264,6 @@ task test -- --grep "@agent-mode-only"
 project/tests/e2e/features/01-install/agent-mode.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>

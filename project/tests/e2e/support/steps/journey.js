@@ -828,9 +828,8 @@ storyboardStep(Then, 'AGENTS.md on GitLab asks for a storyboard card when the us
   if (agents.includes(OLD_STEP_1_RULE)) throw new Error(`Expected AGENTS.md on the main branch to drop "${OLD_STEP_1_RULE}"`)
   // ?plain=1: GitLab renders a Markdown file by default, and only the source view numbers its lines.
   const page = gitlabUrl.file(global.journeyProjectName, 'main', 'AGENTS.md', [line]).replace('#L', '?plain=1#L')
-  await gitlabFrame(I, 'agent-mode-agents-md-storyboard-rule', page, {
-    waitText: 'storyboard card'
-  })
+  // A second tab, as the card before it: the terminal keeps its session.
+  await inNewTab(I, () => gitlabFrame(I, 'agent-mode-agents-md-storyboard-rule', page, { waitText: 'storyboard card' }))
 })
 
 // The names one folder of the main branch holds on GitLab, sorted.
