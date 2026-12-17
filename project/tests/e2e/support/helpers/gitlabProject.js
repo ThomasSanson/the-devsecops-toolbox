@@ -26,9 +26,11 @@ const {
 function git (dir, args, what) {
   try {
     return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
-  } catch (_) {
-    // execFileSync puts its arguments in the error, and a push URL carries the token.
-    throw new Error(`publishToGitLab: git ${what} failed in ${dir}`)
+  } catch (err) {
+    // execFileSync puts its arguments in the error, and a push URL carries the
+    // token: only git's own words are kept, with any credentials masked.
+    const said = String(err.stderr || '').replace(/\/\/[^/@\s]*@/g, '//<credentials>@').trim()
+    throw new Error(`publishToGitLab: git ${what} failed in ${dir}${said ? `: ${said}` : ''}`)
   }
 }
 
@@ -102,12 +104,16 @@ async function publishToGitLab (dir, {
 // pushing its HEAD would publish the parent, so it gets its own, with one commit.
 function ensureOwnRepository (dir, branch, message) {
   let isRepo = false
+  let why = ''
   try {
-    const top = execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    const top = execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
     isRepo = fs.realpathSync(top) === fs.realpathSync(dir) &&
-      Boolean(execFileSync('git', ['-C', dir, 'rev-parse', '--verify', '--quiet', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim())
-  } catch (_) {}
+      Boolean(execFileSync('git', ['-C', dir, 'rev-parse', '--verify', '--quiet', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim())
+  } catch (err) {
+    why = String(err.stderr || err.message).trim()
+  }
   if (isRepo) return
+  if (why) console.log(`publishToGitLab: ${dir} is not a repository of its own (${why}), making one`)
   git(dir, ['init', '--quiet', `--initial-branch=${branch}`], 'init')
   git(dir, ['config', 'user.email', process.env.TASK_GITLAB_LAMBDA_EMAIL || 'lambda@test.local'], 'config')
   git(dir, ['config', 'user.name', 'Lambda User'], 'config')
