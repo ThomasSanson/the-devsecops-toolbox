@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 26.3.2 (2026-12-18)
+
+### Fix
+
+- **deps**: update semver to 7.8.6 for CVE-2026-137201
+- **betterleaks**: pin the scanner image to the version the binary mode installs
+
 ## 26.3.1 (2026-12-14)
 
 ### Fix
