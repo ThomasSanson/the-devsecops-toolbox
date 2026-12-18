@@ -5,11 +5,11 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 6 steps · 6 frames
+> 7 steps · 7 frames
 
 **On this page**
 
-[Result](#storyboard-result) · [Ordinary work passes in both modes](#storyboard-chapter-1) · [A detected value stays out of the log](#storyboard-chapter-2) · [Replay and source](#storyboard-replay)
+[Result](#storyboard-result) · [Ordinary work passes in both modes](#storyboard-chapter-1) · [A detected value stays out of the log](#storyboard-chapter-2) · [A broken scanner is never read as a secret](#storyboard-chapter-3) · [Replay and source](#storyboard-replay)
 
 <a name="storyboard-chapter-1"></a>
 
@@ -144,6 +144,49 @@ task betterleaks:scan-branch
 ```
 
 </details>
+
+</td>
+</tr>
+</table>
+
+<a name="storyboard-chapter-3"></a>
+
+## A broken scanner is never read as a secret
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**7. Then a staged scan that cannot run says so in both modes, never that it found a secret**
+
+</th>
+<th width="50%">
+
+
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![Then a staged scan that cannot run says so in both modes, never that it found a secret](../../screenshots/base/02-daily-work/scanner-log-redaction/staged-broken.webp)](../../screenshots/base/02-daily-work/scanner-log-redaction/staged-broken.webp)
+
+The staged scan is pointed at a config file that does not exist, so betterleaks stops before reading anything. The Docker project runs the image tagged with the version in .config/betterleaks/version, never "latest".
+Both scans print the scanner's own error, then "Betterleaks could not run (exit code 1): nothing was scanned.", and never claim a secret.
+
+<details>
+<summary>Command</summary>
+
+```shell
+TASK_BETTERLEAKS_CONFIG=.config/betterleaks/missing.toml task betterleaks:protect
+```
+
+</details>
+
+</td>
+<td width="50%" valign="top">
+
+
 
 </td>
 </tr>
