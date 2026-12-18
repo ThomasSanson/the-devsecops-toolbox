@@ -51,7 +51,7 @@
 #                                     Off scans nothing: the scan fails, and
 #                                     only a publication run by hand, outside
 #                                     a pipeline, goes out unscanned
-#   TASK_PUBLICATION_SCAN_IMAGE       default: ghcr.io/betterleaks/betterleaks:latest
+#   TASK_PUBLICATION_SCAN_IMAGE       default: ghcr.io/betterleaks/betterleaks:v<.config/betterleaks/version>
 #   TASK_PUBLICATION_SCAN_CONFIG      default: .config/betterleaks/config.toml
 #   TASK_BETTERLEAKS_REDACT           default: 100, the share of a secret the
 #                                     scan report hides, in percent
@@ -106,7 +106,13 @@ PUBLICATION_ON="${TASK_PUBLICATION_ON:-$(dotenv_value TASK_PUBLICATION_ON)}"
 PUBLICATION_ON="${PUBLICATION_ON:-release}"
 SCAN_MODE="${TASK_PUBLICATION_SCAN:-$(dotenv_value TASK_PUBLICATION_SCAN)}"
 SCAN_MODE="${SCAN_MODE:-required}"
-SCAN_IMAGE="${TASK_PUBLICATION_SCAN_IMAGE:-ghcr.io/betterleaks/betterleaks:latest}"
+# The version every other scan of the framework uses (issue #409), never
+# "latest": Betterleaks 2 reads neither these flags nor this config.
+SCAN_VERSION=""
+if [ -r .config/betterleaks/version ]; then
+  SCAN_VERSION="$(tr -d '[:space:]' <.config/betterleaks/version)"
+fi
+SCAN_IMAGE="${TASK_PUBLICATION_SCAN_IMAGE:-ghcr.io/betterleaks/betterleaks:v${SCAN_VERSION:-1.8.1}}"
 SCAN_CONFIG="${TASK_PUBLICATION_SCAN_CONFIG:-.config/betterleaks/config.toml}"
 # betterleaks exits 1 on an error, and by default on a finding too. A finding
 # gets a code of its own, so a scanner that broke is never read as a secret.

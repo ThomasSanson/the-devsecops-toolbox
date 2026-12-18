@@ -36,11 +36,19 @@ After(() => {
   if (binDir) fs.rmSync(binDir, { recursive: true, force: true })
 })
 
+// The image the Docker mode runs: tagged with the version the binary mode
+// installs (issue #409), never "latest", which moved to Betterleaks 2 and its
+// different command line.
+function scannerImage (dir) {
+  const version = fs.readFileSync(path.join(dir, '.config/betterleaks/version'), 'utf8').trim()
+  return `ghcr.io/betterleaks/betterleaks:v${version}`
+}
+
 function git (project, ...args) {
   return execFileSync('git', args, { cwd: project.dir, encoding: 'utf8', stdio: 'pipe' })
 }
 
-function runTask (project, task) {
+function runTask (project, task, extraEnv = {}) {
   const result = spawnSync('task', [task], {
     cwd: project.dir,
     encoding: 'utf8',
@@ -52,7 +60,8 @@ function runTask (project, task) {
       TASK_BETTERLEAKS_BIN_DIR: binDir,
       TASK_BETTERLEAKS_CONTAINER_NAME: `betterleaks-redaction-${crypto.randomBytes(6).toString('hex')}`,
       // The binary mode must never need a container: give it no daemon to reach.
-      ...(project.mode === 'binary' ? { DOCKER_HOST: NO_DOCKER } : {})
+      ...(project.mode === 'binary' ? { DOCKER_HOST: NO_DOCKER } : {}),
+      ...extraEnv
     }
   })
   if (result.error || result.signal || result.status === null) {
@@ -77,7 +86,8 @@ function saveOutput (scope, state, result) {
 // writes its findings and its final timing on different streams, and their
 // relative arrival order varies. Each complete stream is kept as an artifact.
 // Only identities, paths, dates, timings and the scanner version (Docker
-// pulls the latest image, Renovate bumps the pinned binary) are masked.
+// image and the binary follow .config/betterleaks/version, which Renovate
+// bumps) are masked.
 function display (result) {
   const literal = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')
   return maskText(screenText(result.raw), [
@@ -86,6 +96,7 @@ function display (result) {
     [/betterleaks-redaction-[0-9a-f-]+/g, '<scan-container>'],
     [/\b(betterleaks-container-)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, '$1<id>'],
     [/betterleaks \d+(?:\.\d+)+/g, 'betterleaks <version>'],
+    [/(betterleaks\/betterleaks:v)\d+(?:\.\d+)+/g, '$1<version>'],
     [/\b[0-9a-f]{7,64}\b/g, '<sha>'],
     [/\d{4}-\d{2}-\d{2}T[^\s]+/g, '<date>'],
     [/\b\d{1,2}:\d{2}(?::\d{2})?(?:AM|PM)?\b/g, '<time>'],
@@ -131,6 +142,7 @@ function scanAllBlocked () {
         [/path\s*\.+\s*(?:\/path\/)?src\/service\.js/.test(output), 'must name the file'],
         [new RegExp(`│\\s*${expectedLine}\\s*│`).test(output), 'must name the line'],
         [!result.raw.includes(SECRET), 'must redact the detected value'],
+        [result.project.mode !== 'docker' || output.includes(`--entrypoint sleep ${scannerImage(result.project.dir)} `), 'must run the pinned image'],
         [output.includes(`const ${assignment} = "REDACTED";`), 'must redact the whole value']
       ]
       checks.forEach(([ok, message]) => {
@@ -197,8 +209,7 @@ storyboardStep(Given, 'a project that scans in Docker holds a synthetic password
   git(project, 'add', 'src/service.js')
   // Off camera, as in the scenario below: a cold machine pulls the image first.
   const taskfile = '.config/betterleaks/Taskfile.yml'
-  const image = fs.readFileSync(path.join(project.dir, taskfile), 'utf8').match(/TASK_BETTERLEAKS_IMAGE \| default "([^"]+)"/)[1]
-  execFileSync('docker', ['pull', '--quiet', image], { stdio: 'pipe' })
+  execFileSync('docker', ['pull', '--quiet', scannerImage(project.dir)], { stdio: 'pipe' })
   await terminalOutputFrame(I, 'docker-password',
     `$ grep TASK_BETTERLEAKS_MODE ${taskfile}\n` +
     execFileSync('grep', ['TASK_BETTERLEAKS_MODE', taskfile], { cwd: project.dir, encoding: 'utf8' }) +
@@ -256,8 +267,7 @@ storyboardStep(Given, 'clean framework projects use Docker and binary scanners f
   // camera, so the scan cards show the scans, not a download only a cold
   // machine prints.
   const docker = projects.find(project => project.mode === 'docker')
-  const taskfile = fs.readFileSync(path.join(docker.dir, '.config/betterleaks/Taskfile.yml'), 'utf8')
-  execFileSync('docker', ['pull', '--quiet', taskfile.match(/TASK_BETTERLEAKS_IMAGE \| default "([^"]+)"/)[1]], { stdio: 'pipe' })
+  execFileSync('docker', ['pull', '--quiet', scannerImage(docker.dir)], { stdio: 'pipe' })
   const install = runTask(projects[1], 'betterleaks:install')
   if (install.exit !== 0 || !install.raw.includes('Checksum verified')) throw new Error('Real binary install must verify the checksum')
   saveOutput('install', 'clean', install)
@@ -299,6 +309,32 @@ storyboardStep(Then, 'full scans block the secret and redact its value in both m
 storyboardStep(Then, 'staged scans block the secret and redact its value in both modes', () => frame('staged-blocked', ['staged'], blocked))
 storyboardStep(Then, 'branch scans block the secret and redact its value in both modes', () => frame('branch-blocked', ['branch'], blocked))
 
+// A scanner that cannot start used to be reported as a secret (issue #409):
+// betterleaks exits 1 on an error as on a finding. A config that is not there
+// breaks the scanner the same way in both modes, with no network involved.
+const MISSING_CONFIG = '.config/betterleaks/missing.toml'
+
+storyboardStep(Then, 'a staged scan that cannot run says so in both modes, never that it found a secret', async () => {
+  const results = projects.map(project => runTask(project, 'betterleaks:protect', { TASK_BETTERLEAKS_CONFIG: MISSING_CONFIG }))
+  const failures = []
+  results.forEach(result => {
+    saveOutput('staged', 'broken', result)
+    const output = stripAnsiEscapeSequences(result.raw)
+    const checks = [
+      [result.exit !== 0, 'must fail'],
+      [output.includes('Betterleaks could not run (exit code 1): nothing was scanned.'), 'must say the scanner did not run'],
+      [output.includes('missing.toml'), 'must show the scanner\'s own error'],
+      [!output.includes('Betterleaks detected secrets'), 'must not report a secret']
+    ]
+    checks.forEach(([ok, message]) => { if (!ok) failures.push(`${result.project.mode}/staged: ${message}`) })
+  })
+  if (failures.length) throw new Error(failures.join('\n'))
+  await terminalOutputFrame(I, 'staged-broken', projects.map(project => ({
+    title: TITLES[project.mode],
+    text: `$ TASK_BETTERLEAKS_CONFIG=${MISSING_CONFIG} task betterleaks:protect\n${display(results.find(r => r.project === project))}`
+  })))
+})
+
 // @vendor-allowlist — one project with the default answers, so the Docker
 // scanner: the same made-up password in the project's own code and in a
 // library a package manager put under vendor/. betterleaks dir reads both, so
@@ -316,8 +352,7 @@ storyboardStep(Given, 'a generated project holds the same made-up password in it
     fs.writeFileSync(path.join(project.dir, file), `<?php\n$password = "${SECRET}";\n`)
   }
   // Off camera, as in the scenario above: a cold machine pulls the image first.
-  const taskfile = fs.readFileSync(path.join(project.dir, '.config/betterleaks/Taskfile.yml'), 'utf8')
-  execFileSync('docker', ['pull', '--quiet', taskfile.match(/TASK_BETTERLEAKS_IMAGE \| default "([^"]+)"/)[1]], { stdio: 'pipe' })
+  execFileSync('docker', ['pull', '--quiet', scannerImage(project.dir)], { stdio: 'pipe' })
   const grep = execFileSync('grep', ['-rn', '--color=always', 'password', 'src', 'vendor'], { cwd: project.dir, encoding: 'utf8' })
   const plain = stripAnsiEscapeSequences(grep)
   if (!plain.includes(`${OWN_FILE}:2:`) || !plain.includes(`${VENDOR_FILE}:2:`)) throw new Error(`Both files must hold the password line:\n${plain}`)
@@ -366,8 +401,7 @@ storyboardStep(Given, 'a generated project calls an API with a token written int
   fs.mkdirSync(path.join(project.dir, 'src'), { recursive: true })
   fs.writeFileSync(path.join(project.dir, BEARER_FILE), code)
   // Off camera, as in the scenarios above: a cold machine pulls the image first.
-  const taskfile = fs.readFileSync(path.join(project.dir, '.config/betterleaks/Taskfile.yml'), 'utf8')
-  execFileSync('docker', ['pull', '--quiet', taskfile.match(/TASK_BETTERLEAKS_IMAGE \| default "([^"]+)"/)[1]], { stdio: 'pipe' })
+  execFileSync('docker', ['pull', '--quiet', scannerImage(project.dir)], { stdio: 'pipe' })
   await terminalOutputFrame(I, 'bearer-file', `$ cat ${BEARER_FILE}\n${code.trimEnd()}`)
 })
 

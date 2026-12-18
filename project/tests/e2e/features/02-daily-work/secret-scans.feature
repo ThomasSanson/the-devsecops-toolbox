@@ -49,6 +49,11 @@ Feature: the framework guards what reaches the repository: clean commits and no 
     # Note: The branch scan finds the committed line, line 1, in the commit that added it, and hides its value the same way.
     # Copy: task betterleaks:scan-branch
     And branch scans block the secret and redact its value in both modes
+    # Chapter: A broken scanner is never read as a secret
+    # Note: The staged scan is pointed at a config file that does not exist, so betterleaks stops before reading anything. The Docker project runs the image tagged with the version in .config/betterleaks/version, never "latest".
+    # Note: Both scans print the scanner's own error, then "Betterleaks could not run (exit code 1): nothing was scanned.", and never claim a secret.
+    # Copy: TASK_BETTERLEAKS_CONFIG=.config/betterleaks/missing.toml task betterleaks:protect
+    Then a staged scan that cannot run says so in both modes, never that it found a secret
 
   # betterleaks dir, the scanner behind task betterleaks:scan-full and the
   # MegaLinter run, reads every file of the working tree, git-ignored ones

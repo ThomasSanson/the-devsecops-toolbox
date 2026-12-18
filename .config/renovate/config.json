@@ -19,6 +19,14 @@
   "dependencyDashboard": true,
   "packageRules": [
     {
+      "description": "Betterleaks 2 dropped --staged and the v1 config format, and its -v sends found keys to their provider instead of printing more (issue #409). Held below 2 until the scans move to the new command line.",
+      "matchPackageNames": [
+        "betterleaks/betterleaks",
+        "ghcr.io/betterleaks/betterleaks"
+      ],
+      "allowedVersions": "<2.0.0"
+    },
+    {
       "description": "Version managed by commitizen, not Renovate",
       "matchDatasources": ["docker"],
       "matchPackageNames": [
@@ -110,6 +118,14 @@
       "customType": "regex",
       "fileMatch": ["\\.config/betterleaks/version$"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "betterleaks/betterleaks",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "fileMatch": ["\\.config/publication/gitlab-ci\\.yml$"],
+      "matchStrings": ["ghcr\\.io/betterleaks/betterleaks:v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "betterleaks/betterleaks",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"

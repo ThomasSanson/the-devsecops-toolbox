@@ -3,7 +3,7 @@ version: "3"
 
 vars:
   TASK_BETTERLEAKS_ENABLED: '{{.TASK_BETTERLEAKS_ENABLED | default "true"}}'
-  TASK_BETTERLEAKS_IMAGE: '{{.TASK_BETTERLEAKS_IMAGE | default "ghcr.io/betterleaks/betterleaks:latest"}}'
+  TASK_BETTERLEAKS_IMAGE: '{{.TASK_BETTERLEAKS_IMAGE | default ""}}'
   TASK_BETTERLEAKS_CONFIG: '{{.TASK_BETTERLEAKS_CONFIG | default ".config/betterleaks/config.toml"}}'
   TASK_BETTERLEAKS_REDACT: '{{.TASK_BETTERLEAKS_REDACT | default "100"}}'
   TASK_BETTERLEAKS_VERBOSE: '{{.TASK_BETTERLEAKS_VERBOSE | default "true"}}'
@@ -20,6 +20,21 @@ vars:
   # answer says the runners are locked down, so nobody sets it by hand.
   TASK_BETTERLEAKS_MODE: '{{.TASK_BETTERLEAKS_MODE | default "docker"}}'
   TASK_BETTERLEAKS_BIN_DIR: '{{.TASK_BETTERLEAKS_BIN_DIR | default (printf "%s/.local/bin" (env "HOME"))}}'
+
+  # One pinned version for both modes (issue #409): unless the project names an
+  # image, the scan runs the one tagged with the version the binary mode
+  # installs, never "latest". Betterleaks 2 dropped --staged and the v1 config
+  # format, so a moving tag broke every commit the day it came out. Renovate
+  # bumps .config/betterleaks/version and holds it below 2 until the scans move
+  # to the new command line.
+  BETTERLEAKS_VERSION:
+    sh: tr -d '[:space:]' < "{{.ROOT_DIR}}/.config/betterleaks/version"
+  IMAGE: '{{.TASK_BETTERLEAKS_IMAGE | default (printf "ghcr.io/betterleaks/betterleaks:v%s" .BETTERLEAKS_VERSION)}}'
+
+  # betterleaks exits 1 on an error, and by default on a finding too. A finding
+  # gets a code of its own, so a scanner that broke is never read as a secret
+  # (the same code as the publication scan).
+  FOUND_EXIT: "3"
 
   # The repository is copied INTO the container, so its files belong to another
   # uid than the non-root user betterleaks' image runs as, and git refuses to
@@ -57,7 +72,7 @@ tasks:
 
       🔧 Variables:
         - TASK_BETTERLEAKS_ENABLED: Enable or disable betterleaks. Default: "true"
-        - TASK_BETTERLEAKS_IMAGE: Docker image for betterleaks. Default: "ghcr.io/betterleaks/betterleaks:latest"
+        - TASK_BETTERLEAKS_IMAGE: Docker image for betterleaks. Default: the version in .config/betterleaks/version
         - TASK_BETTERLEAKS_CONFIG: Path to betterleaks configuration file. Default: ".config/betterleaks/config.toml"
         - TASK_BETTERLEAKS_REDACT: Percentage of detected values hidden in scan output. Default: "100"
         - TASK_BETTERLEAKS_VERBOSE: Enable verbose output. Default: "true"
@@ -118,20 +133,26 @@ tasks:
       NC: '\033[0m' # No Color
     cmds:
       - defer: docker rm -f {{.CONTAINER}} 2>/dev/null || true
-      - docker run --rm -d --name {{.CONTAINER}} {{.TASK_BETTERLEAKS_PROXY_ARGS}} --entrypoint sleep {{.TASK_BETTERLEAKS_IMAGE}} infinity
+      - docker run --rm -d --name {{.CONTAINER}} {{.TASK_BETTERLEAKS_PROXY_ARGS}} --entrypoint sleep {{.IMAGE}} infinity
       - docker exec {{.CONTAINER}} mkdir -p /path
       - cmd: |
           set -o pipefail
           COPYFILE_DISABLE=1 tar --no-xattrs -cf - -C {{.ROOT_DIR}} . | docker cp - {{.CONTAINER}}:/path
       - cmd: |
-          if ! docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
+          rc=0
+          docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
             betterleaks dir "/path" \
             --config="/path/{{.TASK_BETTERLEAKS_CONFIG}}" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
-            {{.VERBOSE_FLAG}}; then
+            --exit-code="{{.FOUND_EXIT}}" \
+            {{.VERBOSE_FLAG}} || rc=$?
+          if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your code!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets and use environment variables instead.{{.NC}}"
             exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo -e "{{.RED}}❌ Betterleaks could not run (exit code $rc): nothing was scanned.{{.NC}}"
+            exit "$rc"
           fi
         silent: true
 
@@ -153,13 +174,19 @@ tasks:
       # Scanned where it lives: no copy into a container, so no uid mismatch and
       # no dubious-ownership exception to inject either.
       - cmd: |
-          if ! "{{.TASK_BETTERLEAKS_BIN_DIR}}/betterleaks" dir "." \
+          rc=0
+          "{{.TASK_BETTERLEAKS_BIN_DIR}}/betterleaks" dir "." \
             --config="{{.TASK_BETTERLEAKS_CONFIG}}" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
-            {{.VERBOSE_FLAG}}; then
+            --exit-code="{{.FOUND_EXIT}}" \
+            {{.VERBOSE_FLAG}} || rc=$?
+          if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your code!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets and use environment variables instead.{{.NC}}"
             exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo -e "{{.RED}}❌ Betterleaks could not run (exit code $rc): nothing was scanned.{{.NC}}"
+            exit "$rc"
           fi
         silent: true
 
@@ -199,22 +226,28 @@ tasks:
       NC: '\033[0m' # No Color
     cmds:
       - defer: docker rm -f {{.CONTAINER}} 2>/dev/null || true
-      - docker run --rm -d --name {{.CONTAINER}} {{.TASK_BETTERLEAKS_PROXY_ARGS}} --entrypoint sleep {{.TASK_BETTERLEAKS_IMAGE}} infinity
+      - docker run --rm -d --name {{.CONTAINER}} {{.TASK_BETTERLEAKS_PROXY_ARGS}} --entrypoint sleep {{.IMAGE}} infinity
       - docker exec {{.CONTAINER}} mkdir -p /path
       - cmd: |
           set -o pipefail
           COPYFILE_DISABLE=1 tar --no-xattrs -cf - -C {{.ROOT_DIR}} . | docker cp - {{.CONTAINER}}:/path
       - cmd: |
-          if ! docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
+          rc=0
+          docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
             betterleaks git "/path" \
             --config="/path/{{.TASK_BETTERLEAKS_CONFIG}}" \
             --staged \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
-            {{.VERBOSE_FLAG}}; then
+            --exit-code="{{.FOUND_EXIT}}" \
+            {{.VERBOSE_FLAG}} || rc=$?
+          if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your staged files!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets before committing.{{.NC}}"
             echo -e "To skip this check (NOT RECOMMENDED), use: git commit --no-verify"
             exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo -e "{{.RED}}❌ Betterleaks could not run (exit code $rc): nothing was scanned.{{.NC}}"
+            exit "$rc"
           fi
         silent: true
 
@@ -234,15 +267,21 @@ tasks:
       - cmd: echo "🔧 Running betterleaks from the pinned binary, no container"
         silent: true
       - cmd: |
-          if ! "{{.TASK_BETTERLEAKS_BIN_DIR}}/betterleaks" git "." \
+          rc=0
+          "{{.TASK_BETTERLEAKS_BIN_DIR}}/betterleaks" git "." \
             --config="{{.TASK_BETTERLEAKS_CONFIG}}" \
             --staged \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
-            {{.VERBOSE_FLAG}}; then
+            --exit-code="{{.FOUND_EXIT}}" \
+            {{.VERBOSE_FLAG}} || rc=$?
+          if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your staged files!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets before committing.{{.NC}}"
             echo -e "To skip this check (NOT RECOMMENDED), use: git commit --no-verify"
             exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo -e "{{.RED}}❌ Betterleaks could not run (exit code $rc): nothing was scanned.{{.NC}}"
+            exit "$rc"
           fi
         silent: true
 
@@ -299,7 +338,7 @@ tasks:
       NC: '\033[0m' # No Color
     cmds:
       - defer: docker rm -f {{.CONTAINER}} 2>/dev/null || true
-      - docker run --rm -d --name {{.CONTAINER}} {{.TASK_BETTERLEAKS_PROXY_ARGS}} --entrypoint sleep {{.TASK_BETTERLEAKS_IMAGE}} infinity
+      - docker run --rm -d --name {{.CONTAINER}} {{.TASK_BETTERLEAKS_PROXY_ARGS}} --entrypoint sleep {{.IMAGE}} infinity
       - cmd: |
           set -o pipefail
           docker exec {{.CONTAINER}} mkdir -p /path
@@ -313,15 +352,21 @@ tasks:
           MERGE_BASE=$(docker exec {{.CONTAINER}} git merge-base origin/{{.BASE_BRANCH}} HEAD 2>/dev/null || echo "origin/{{.BASE_BRANCH}}")
           echo "🔍 Scanning commits from ${MERGE_BASE} to HEAD"
 
-          if ! docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
+          rc=0
+          docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
             betterleaks git "/path" \
             --config="/path/{{.TASK_BETTERLEAKS_CONFIG}}" \
             --log-opts="${MERGE_BASE}..HEAD" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
-            {{.VERBOSE_FLAG}}; then
+            --exit-code="{{.FOUND_EXIT}}" \
+            {{.VERBOSE_FLAG}} || rc=$?
+          if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your branch commits!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets from the commits.{{.NC}}"
             exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo -e "{{.RED}}❌ Betterleaks could not run (exit code $rc): nothing was scanned.{{.NC}}"
+            exit "$rc"
           fi
         silent: true
 
@@ -346,14 +391,20 @@ tasks:
           MERGE_BASE=$(git merge-base origin/{{.BASE_BRANCH}} HEAD 2>/dev/null || echo "origin/{{.BASE_BRANCH}}")
           echo "🔍 Scanning commits from ${MERGE_BASE} to HEAD"
 
-          if ! "{{.TASK_BETTERLEAKS_BIN_DIR}}/betterleaks" git "." \
+          rc=0
+          "{{.TASK_BETTERLEAKS_BIN_DIR}}/betterleaks" git "." \
             --config="{{.TASK_BETTERLEAKS_CONFIG}}" \
             --log-opts="${MERGE_BASE}..HEAD" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
-            {{.VERBOSE_FLAG}}; then
+            --exit-code="{{.FOUND_EXIT}}" \
+            {{.VERBOSE_FLAG}} || rc=$?
+          if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your branch commits!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets from the commits.{{.NC}}"
             exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo -e "{{.RED}}❌ Betterleaks could not run (exit code $rc): nothing was scanned.{{.NC}}"
+            exit "$rc"
           fi
         silent: true
 

@@ -40,7 +40,9 @@ publication:scan:
   image:
     # The image's entrypoint IS betterleaks, and GitLab hands a job's script to
     # the entrypoint: left alone, the runner asks betterleaks to run "sh".
-    name: ghcr.io/betterleaks/betterleaks:latest
+    # The tag follows .config/betterleaks/version (issue #409); Renovate bumps
+    # both and holds them below 2.
+    name: ghcr.io/betterleaks/betterleaks:v1.8.1
     entrypoint: [""]
   variables:
     GIT_DEPTH: 0
@@ -71,7 +73,7 @@ publication:scan:
 publish-source:
   stage: release
   image:
-    name: ghcr.io/betterleaks/betterleaks:latest
+    name: ghcr.io/betterleaks/betterleaks:v1.8.1
     entrypoint: [""]
   needs:
     - job: publication:scan
