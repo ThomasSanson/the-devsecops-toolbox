@@ -299,11 +299,15 @@ Before((test) => {
 
 After(async (test) => {
   if (!ownsScenario(test)) return
-  if (gate.runner) await teardownScopedRunner(gate.runner, await getRootHeaders()).catch(() => {})
-  if (gate.pub) await gate.pub.teardown()
-  fs.rmSync(FIXTURE_DIR, { recursive: true, force: true })
-  if (gate.dir) fs.rmSync(gate.dir, { recursive: true, force: true })
-  gate = {}
+  // This run's own state, taken before the first await: a failed scenario's
+  // teardown can still be running when the next scenario has set `gate` anew,
+  // and must not delete that scenario's project or folder.
+  const done = gate
+  if (done.runner) await teardownScopedRunner(done.runner, await getRootHeaders()).catch(() => {})
+  if (done.pub) await done.pub.teardown()
+  if (gate === done) fs.rmSync(FIXTURE_DIR, { recursive: true, force: true })
+  if (done.dir) fs.rmSync(done.dir, { recursive: true, force: true })
+  if (gate === done) gate = {}
 })
 
 // The whole off-camera stage in one sentence, closed by its visual proof: the
