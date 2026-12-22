@@ -11,8 +11,8 @@ Feature: task test hands the tag to each test runner in its own words
   # ONE sentence = ONE card = ONE pixel baseline, asserted inside the step
   # (tolerance: 0). Each card is twinned with the same fact checked by code:
   # the files on disk, the run's exit code and its JUnit report, and the
-  # check's own exit code. The last card runs codeceptjs:docker against an
-  # Alpine stand-in for the browser container, whose codeceptjs prints the
+  # check's own exit code. The last three cards run codeceptjs:docker against
+  # an Alpine stand-in for the browser container, whose codeceptjs prints the
   # words it receives.
   @tag-per-runner
   Scenario: A tag that names one Python test runs that test alone, and proves its red
@@ -29,3 +29,9 @@ Feature: task test hands the tag to each test runner in its own words
     # Note: Some teams split their suite with a regular expression instead of a tag: here every scenario but those tagged @slow, in the second of three lots. A stand-in for the browser container prints each word its codeceptjs receives, one per line. The expression and --shard 2/3 arrive unchanged.
     # Copy: task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="docker compose -p acme-tags -f project/tests/browser/docker-compose.yml" TASK_CODECEPTJS_TESTS_PATH_HOST=project/tests/e2e -- --shard 2/3 --grep '^(?![\s\S]*\s@slow(?=\s|$))' 2>&1 | grep -o 'codeceptjs got: .*'; echo "exit code ${PIPESTATUS[0]}"
     And a regular expression after --grep reaches CodeceptJS unchanged, with every other word
+    # Note: Some projects move to their project folder before they call Docker Compose, so they give the tests folder from there: tests/e2e is project/tests/e2e. The toolbox looks for @home in that folder and finds the scenario, so CodeceptJS starts and receives the tag.
+    # Copy: task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="cd project && docker compose -p acme-tags -f tests/browser/docker-compose.yml" TASK_CODECEPTJS_TESTS_PATH_HOST=tests/e2e -- --grep "@home" 2>&1 | grep -o 'codeceptjs got: .*'; echo "exit code ${PIPESTATUS[0]}"
+    And a compose command that starts with cd project runs the scenario its tag names
+    # Note: The same command, with the tests folder misspelled: tests/e2 instead of tests/e2e. The task stops before it starts anything, names the folder it looked for and ends with exit code 1, so nobody takes it for a test that passed.
+    # Copy: task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="cd project && docker compose -p acme-tags -f tests/browser/docker-compose.yml" TASK_CODECEPTJS_TESTS_PATH_HOST=tests/e2 -- --grep "@home"; echo "exit code $?"
+    And a tests folder that does not exist stops the task with an error

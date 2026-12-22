@@ -57,14 +57,21 @@ const FEATURE_BODY = `Feature: The home page
 
 const RUN = `task test -- --grep "${TAG}"`
 
-// The last card: a regular expression instead of a tag, the way a team splits
-// its suite in lots. An Alpine stand-in for the browser container prints each
-// word its codeceptjs receives, one per line.
+// The last three cards: an Alpine stand-in for the browser container prints
+// each word its codeceptjs receives, one per line. First, a regular expression
+// instead of a tag, the way a team splits its suite in lots.
 const STAND_IN = 'project/tests/browser/docker-compose.yml'
 const IMAGE = 'alpine:3.20'
 const COMPOSE = `docker compose -p acme-tags -f ${STAND_IN}`
 const REGEX = String.raw`^(?![\s\S]*\s@slow(?=\s|$))`
 const REGEX_RUN = `task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="${COMPOSE}" TASK_CODECEPTJS_TESTS_PATH_HOST=project/tests/e2e -- --shard 2/3 --grep '${REGEX}'`
+// Then a tag, in a project whose compose command moves to project/ first: the
+// tests folder is given from there. Last, the same command with that folder
+// misspelled.
+const HOME = '@home'
+const cdRun = folder => `task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="cd project && docker compose -p acme-tags -f tests/browser/docker-compose.yml" TASK_CODECEPTJS_TESTS_PATH_HOST=${folder} -- --grep "${HOME}"`
+const CD_RUN = cdRun('tests/e2e')
+const MISSING_RUN = cdRun('tests/e2')
 // -o, not ^: a line Task prints with no newline must not hide the first word.
 const GOT = "grep -o 'codeceptjs got: .*'"
 const STAND_IN_COMPOSE = String.raw`services:
@@ -179,4 +186,29 @@ storyboardStep(Then, 'a regular expression after --grep reaches CodeceptJS uncha
   assert.equal(again.status, 0, `Expected the run to pass:\n${again.stdout}${again.stderr}`)
   const got = [...again.stdout.matchAll(/codeceptjs got: (.*)/g)].map(m => m[1])
   assert.deepEqual(got, words, `codeceptjs must receive every word unchanged:\n${again.stdout}`)
+})
+
+storyboardStep(Then, 'a compose command that starts with cd project runs the scenario its tag names', async () => {
+  const words = ['run', '--config', '.config/codeceptjs/codecept.conf.sample.js', '--grep', HOME]
+  const screen = await card('tag-found-after-cd-project', `${CD_RUN} 2>&1 | ${GOT}; echo "exit code \${PIPESTATUS[0]}"`)
+  for (const said of [...words.map(word => `codeceptjs got: ${word}`), 'exit code 0']) {
+    assert.ok(screen.includes(said), `Expected "${said}" on screen:\n${screen}`)
+  }
+  // Twin: the same run, off camera, hands codeceptjs the tag, and skips nothing.
+  const again = sh(`${CD_RUN} 2>&1`)
+  assert.equal(again.status, 0, `Expected the run to pass:\n${again.stdout}${again.stderr}`)
+  const got = [...again.stdout.matchAll(/codeceptjs got: (.*)/g)].map(m => m[1])
+  assert.deepEqual(got, words, `codeceptjs must receive the tag:\n${again.stdout}`)
+  assert.ok(!again.stdout.includes('nothing to run'), `CodeceptJS must run, not skip:\n${again.stdout}`)
+})
+
+storyboardStep(Then, 'a tests folder that does not exist stops the task with an error', async () => {
+  const screen = await card('missing-tests-folder', `${MISSING_RUN}; echo "exit code $?"`)
+  for (const said of ['No tests folder at project/tests/e2:', 'exit code 1']) {
+    assert.ok(screen.includes(said), `Expected "${said}" on screen:\n${screen}`)
+  }
+  // Twin: the same run, off camera, fails and starts no container.
+  const again = sh(`${MISSING_RUN} 2>&1`)
+  assert.equal(again.status, 1, `Expected the run to stop with exit code 1:\n${again.stdout}${again.stderr}`)
+  assert.ok(!/docker compose .* up -d/.test(again.stdout.replace(/^task: Command .*$/m, '')), `Nothing may start:\n${again.stdout}`)
 })
