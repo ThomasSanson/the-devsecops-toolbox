@@ -5,11 +5,11 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 11 steps · 11 frames
+> 13 steps · 13 frames
 
 **On this page**
 
-[Result](#storyboard-result) · [Choose the Docker runners](#storyboard-chapter-1) · [Add the application](#storyboard-chapter-2) · [Run the checks on real runners](#storyboard-chapter-3) · [Keep the project settings through an update](#storyboard-chapter-4) · [Containers keep their own runner](#storyboard-chapter-5) · [GitLab reads the test results](#storyboard-chapter-6) · [Replay and source](#storyboard-replay)
+[Result](#storyboard-result) · [Choose the Docker runners](#storyboard-chapter-1) · [Add the application](#storyboard-chapter-2) · [Run the checks on real runners](#storyboard-chapter-3) · [Keep the project settings through an update](#storyboard-chapter-4) · [Run a check again when the runner is at fault](#storyboard-chapter-5) · [Read the corrected merge request](#storyboard-chapter-6) · [Containers keep their own runner](#storyboard-chapter-7) · [GitLab reads the test results](#storyboard-chapter-8) · [Replay and source](#storyboard-replay)
 
 <a name="storyboard-chapter-1"></a>
 
@@ -206,7 +206,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<code:all job>
 </th>
 <th width="50%">
 
-**8. Then MegaLinter passes on the unprivileged runner and accepts both corrections**
+
 
 </th>
 </tr>
@@ -230,6 +230,87 @@ http://gitlab/<lambda-user>/<project>/-/compare/<before the push>...<after the p
 </td>
 <td width="50%" valign="top">
 
+
+
+</td>
+</tr>
+</table>
+
+<a name="storyboard-chapter-5"></a>
+
+## Run a check again when the runner is at fault
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**8. When a runner that can't start any container takes the first check of the new pipeline**
+
+</th>
+<th width="50%">
+
+**9. Then GitLab runs that check again by itself and it passes**
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![When a runner that can't start any container takes the first check of the new pipeline](../../screenshots/base/03-evolution/hybrid-ci/runner-starts-no-container.webp)](../../screenshots/base/03-evolution/hybrid-ci/runner-starts-no-container.webp)
+
+The first try of code:commitlint in the pipeline of that push. The two runners above are paused, and a third one takes the job. Docker refuses the folder this runner wants to mount, so the container never starts and commitlint never reads a commit.
+The log ends on "Job failed (system failure)": GitLab blames the runner, not the code.
+
+<details>
+<summary>Command</summary>
+
+```shell
+http://gitlab/<lambda-user>/<project>/-/jobs/<first code:commitlint job>
+```
+
+</details>
+
+</td>
+<td width="50%" valign="top">
+
+[![Then GitLab runs that check again by itself and it passes](../../screenshots/base/03-evolution/hybrid-ci/check-passes-on-second-try.webp)](../../screenshots/base/03-evolution/hybrid-ci/check-passes-on-second-try.webp)
+
+The second try of code:commitlint, which nobody asked for: GitLab queued it when the first one failed. The two runners are back, "Unprivileged file checks" took it, and the commit messages pass.
+A check gets this second try only when the runner is at fault. MegaLinter's failure above came from the code, so it ran once.
+
+<details>
+<summary>Command</summary>
+
+```shell
+http://gitlab/<lambda-user>/<project>/-/jobs/<second code:commitlint job>
+```
+
+</details>
+
+</td>
+</tr>
+</table>
+
+<a name="storyboard-chapter-6"></a>
+
+## Read the corrected merge request
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**10. Then MegaLinter passes on the unprivileged runner and accepts both corrections**
+
+</th>
+<th width="50%">
+
+**11. And code:all now reports that every code check passed**
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
 [![Then MegaLinter passes on the unprivileged runner and accepts both corrections](../../screenshots/base/03-evolution/hybrid-ci/megalinter-passes-directly.webp)](../../screenshots/base/03-evolution/hybrid-ci/megalinter-passes-directly.webp)
 
 The code:megalinter job of the new pipeline, seen from the same place in its log. devskim and cspell now pass, with the project's own word "hybridciword" still in the README, as the compare page above shows: the project dictionary came through the update. The reports are kept again under "Job artifacts", and the runner is still Unprivileged file checks.
@@ -244,23 +325,6 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<code:megalinter job>
 </details>
 
 </td>
-</tr>
-</table>
-
-<table width="100%">
-<tr>
-<th width="50%">
-
-**9. And code:all now reports that every code check passed**
-
-</th>
-<th width="50%">
-
-
-
-</th>
-</tr>
-<tr>
 <td width="50%" valign="top">
 
 [![And code:all now reports that every code check passed](../../screenshots/base/03-evolution/hybrid-ci/code-all-passes-once-every-check-passed.webp)](../../screenshots/base/03-evolution/hybrid-ci/code-all-passes-once-every-check-passed.webp)
@@ -277,15 +341,10 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<code:all job>
 </details>
 
 </td>
-<td width="50%" valign="top">
-
-
-
-</td>
 </tr>
 </table>
 
-<a name="storyboard-chapter-5"></a>
+<a name="storyboard-chapter-7"></a>
 
 ## Containers keep their own runner
 
@@ -293,7 +352,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<code:all job>
 <tr>
 <th width="50%">
 
-**10. And the Docker runner builds and tests the web application**
+**12. And the Docker runner builds and tests the web application**
 
 </th>
 <th width="50%">
@@ -328,7 +387,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<test job>
 </tr>
 </table>
 
-<a name="storyboard-chapter-6"></a>
+<a name="storyboard-chapter-8"></a>
 
 ## GitLab reads the test results
 
@@ -336,7 +395,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<test job>
 <tr>
 <th width="50%">
 
-**11. And GitLab lists the web application's test on the pipeline's Tests tab**
+**13. And GitLab lists the web application's test on the pipeline's Tests tab**
 
 </th>
 <th width="50%">

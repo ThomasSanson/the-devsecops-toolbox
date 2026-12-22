@@ -650,8 +650,12 @@ storyboardStep(When, 'a runner that can\'t start any container takes the first c
     height: 1000,
     // That section names the job's image, whose version moves at every release.
     fold: RUNNER_SECTIONS.slice(0, 1),
-    // The folder of the container that never started.
-    masks: [[/(mkdir\w* )\S+(?=\/proc\/refused)/g, '$1<container>']]
+    // The folder of the container that never started, then the line of the
+    // runner's own source and the seconds the refusal took.
+    masks: [
+      [/(mkdir\w* )\S+(?=\/proc\/refused)/g, '$1<container>'],
+      [/\(exec\.go:\d+:\d+s\)/g, '(exec.go:75:0s)']
+    ]
   })
 })
 
