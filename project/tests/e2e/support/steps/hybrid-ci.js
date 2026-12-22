@@ -215,6 +215,18 @@ async function runPipeline () {
   throw new Error('The hybrid pipeline did not reach a terminal state')
 }
 
+// Issue #412: a file check runs once more when a runner can't start its
+// container. A job that runs the project's own tasks never does by itself.
+function assertRetries (config) {
+  for (const name of FILE_CHECKS) {
+    assert.equal(config[name].retry?.max, 1, `${name} must run once more`)
+    assert.deepEqual([config[name].retry.when].flat(), [RUNNER_FAILURE], `${name} must run again for a runner failure only`)
+  }
+  for (const name of PROJECT_JOBS.filter(name => name !== 'test')) {
+    assert.equal(config[name].retry, undefined, `${name} runs the project's own tasks: it must not run twice by itself`)
+  }
+}
+
 // Every try of a pipeline's jobs, oldest first: the plain list only holds the
 // last try of each.
 async function listTries (pipelineId) {
@@ -364,15 +376,7 @@ storyboardStep(Given, 'I generate a self-hosted project using the saas-linux-med
     assert.deepEqual(config[name].tags, [DOCKER_TAG], `${name} must retain its Docker runner`)
     assert.ok(config[name].services.some(service => service.name === 'docker:29-dind'), `${name} needs DinD`)
   }
-  // Issue #412: a file check runs once more when a runner can't start its
-  // container. A job that runs the project's own tasks never does by itself.
-  for (const name of FILE_CHECKS) {
-    assert.equal(config[name].retry?.max, 1, `${name} must run once more`)
-    assert.deepEqual([config[name].retry.when].flat(), [RUNNER_FAILURE], `${name} must run again for a runner failure only`)
-  }
-  for (const name of PROJECT_JOBS.filter(name => name !== 'test')) {
-    assert.equal(config[name].retry, undefined, `${name} runs the project's own tasks: it must not run twice by itself`)
-  }
+  assertRetries(config)
   assert.equal(config['code:betterleaks'].variables.TASK_BETTERLEAKS_MODE, 'binary')
   const version = JSON.parse(fs.readFileSync(`${state.dir}/.config/megalinter/package.json`, 'utf8')).dependencies['mega-linter-runner']
   assert.equal(config['code:megalinter'].image.name, `ghcr.io/oxsecurity/megalinter:v${version}`)
