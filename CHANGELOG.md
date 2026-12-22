@@ -2,6 +2,15 @@
 
 # Changelog
 
+## 26.3.3 (2026-12-22)
+
+### Fix
+
+- **deps**: drop cheerio from the CodeceptJS lockfile for the domutils advisories
+- **deps**: update axios to 1.23.0 for CVE-2026-139876
+- **deps**: update parse5 to 8.1.1 for CVE-2026-133245
+- **ci**: run a check once more when the runner can't start its container
+
 ## 26.3.2 (2026-12-18)
 
 ### Fix
