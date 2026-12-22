@@ -14,8 +14,8 @@ tasks:
         the run. A Python test carries a tag by its name: @date-figee is
         test_date_figee, so pytest gets `-k test_date_figee`. When no Python
         test under TASK_PYTEST_TESTS_PATH has that name, pytest has nothing
-        to run: the task says so and starts nothing. Without a tag, every
-        test of the folder runs.
+        to run: the task says so and starts nothing. If that folder does not
+        exist, the task stops. Without a tag, every test of the folder runs.
 
       🔧 Variables:
         - TASK_PYTEST_COMMAND: how the project starts pytest (default:
@@ -30,7 +30,8 @@ tasks:
 
       📊 Exit codes:
         - 0: the tests passed, or no test carries the tag
-        - otherwise: pytest's own exit code
+        - otherwise: pytest's own exit code, or Task's when the tests folder
+          does not exist
     vars:
       _PYTEST_COMMAND: '{{.TASK_PYTEST_COMMAND | default "python3 -m pytest"}}'
       _PYTEST_TESTS_PATH: '{{.TASK_PYTEST_TESTS_PATH | default "project/tests/pytest"}}'

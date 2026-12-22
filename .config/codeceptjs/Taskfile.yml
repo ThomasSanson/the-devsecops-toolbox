@@ -111,6 +111,10 @@ tasks:
       the tag, CodeceptJS has nothing to run: the task says so and starts
       nothing, no image and no container. Every other word, and a --grep
       regular expression, reaches CodeceptJS unchanged.
+
+      The tag is looked for in the folder compose copies: `tests` is
+      project/tests when TASK_CODECEPTJS_COMPOSE_COMMAND starts with
+      `cd project &&`. If that folder does not exist, the task stops.
     vars:
       _CODECEPTJS_CONFIG: '{{.TASK_CODECEPTJS_CONFIG | default ".config/codeceptjs/codecept.conf.sample.js"}}'
       _CODECEPTJS_TESTS_PATH_HOST: '{{.TASK_CODECEPTJS_TESTS_PATH_HOST | default "."}}'
@@ -121,7 +125,7 @@ tasks:
       _CODECEPTJS_COMPOSE_COMMAND: '{{.TASK_CODECEPTJS_COMPOSE_COMMAND | default "docker compose -f .config/codeceptjs/docker-compose.sample.yml"}}'
       # The words given after `--`, in CodeceptJS's own words, or SKIP.
       _CODECEPTJS_FILTER:
-        sh: bash .config/devsecops/scripts/test-filter.sh codeceptjs {{._CODECEPTJS_TESTS_PATH_HOST}} {{.CLI_ARGS}}
+        sh: TESTS_COMPOSE_COMMAND={{._CODECEPTJS_COMPOSE_COMMAND | shellQuote}} bash .config/devsecops/scripts/test-filter.sh codeceptjs {{._CODECEPTJS_TESTS_PATH_HOST}} {{.CLI_ARGS}}
       _CODECEPTJS_TAG:
         sh: bash .config/devsecops/scripts/test-filter.sh tag {{._CODECEPTJS_TESTS_PATH_HOST}} {{.CLI_ARGS}}
     cmds:

@@ -27,13 +27,23 @@
 #   pytest has no word for a regular expression: it prints SKIP for one.
 #   `tag` prints the tag alone, for the caller's message.
 #
+#   A tests folder that does not exist holds no answer: the script stops with
+#   an error that names it, and the task fails.
+#
+# ENVIRONMENT:
+#   TESTS_COMPOSE_COMMAND  codeceptjs only: the compose command that copies the
+#                          tests folder. When it starts with `cd <directory>`,
+#                          compose reads the folder from that directory, and so
+#                          does this script.
+#
 # USAGE:
 #   bash .config/devsecops/scripts/test-filter.sh codeceptjs project/tests/e2e {{.CLI_ARGS}}
 #   bash .config/devsecops/scripts/test-filter.sh pytest project/tests/pytest {{.CLI_ARGS}}
 #
 # EXIT CODES:
 #   0  The filter, or SKIP, is printed
-#   2  Unknown runner, or no tests folder given
+#   2  Unknown runner, no tests folder given, or a tests folder that does not
+#      exist
 #
 # ============================================================================
 
@@ -83,22 +93,44 @@ quote_words() {
   printf '%s\n' "${line% }"
 }
 
+# The tests folder codeceptjs:docker copies, from the root of the repository:
+# with `cd project && docker compose`, tests is project/tests.
+compose_tests_folder() {
+  local moves="^[[:space:]]*cd[[:space:]]+(\"[^\"]+\"|'[^']+'|[^[:space:]&;|]+)[[:space:]]*(&&|;)"
+  if [[ "${TESTS}" != /* ]] && [[ "${TESTS_COMPOSE_COMMAND:-}" =~ ${moves} ]]; then
+    printf '%s/%s\n' "$(printf '%s' "${BASH_REMATCH[1]}" | tr -d "\"'")" "${TESTS}"
+  else
+    printf '%s\n' "${TESTS}"
+  fi
+}
+
+require_tests_folder() {
+  if [ ! -d "${TESTS}" ]; then
+    echo "No tests folder at ${TESTS}: check the tests path given to this task." >&2
+    exit 2
+  fi
+}
+
 # A tag ends where its word ends: @greeting names a scenario tagged
 # @greeting, not one tagged @greeting-text.
 case "${RUNNER}" in
 codeceptjs)
-  if [[ "${tag}" =~ ${one_tag} ]] &&
-    ! grep -rqE --include='*.feature' "(^|[[:space:]])${tag}([[:space:]]|\$)" "${TESTS}" 2>/dev/null; then
-    echo SKIP
-  else
-    quote_words "${words[@]}"
+  if [[ "${tag}" =~ ${one_tag} ]]; then
+    TESTS="$(compose_tests_folder)"
+    require_tests_folder
+    if ! grep -rqE --include='*.feature' "(^|[[:space:]])${tag}([[:space:]]|\$)" "${TESTS}" 2>/dev/null; then
+      echo SKIP
+      exit 0
+    fi
   fi
+  quote_words "${words[@]}"
   ;;
 pytest)
   if [ -z "${tag}" ]; then
     echo ''
     exit 0
   fi
+  require_tests_folder
   if ! [[ "${tag}" =~ ${one_tag} ]]; then
     echo SKIP
     exit 0

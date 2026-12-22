@@ -7,6 +7,7 @@
 The TDD cycle runs `task test -- --grep "@tag"` at every step, and Task hands those words to every runner of the run.
 `pytest:run` translates them: a Python test carries a tag by its name, so `@date-figee` is the test `test_date_figee`, and pytest runs it alone.
 When no Python test has that name, pytest has nothing to run: the task says so in one line and starts nothing.
+When the tests folder does not exist, the task stops with an error that names it.
 `codeceptjs:docker` does the same for the Gherkin scenarios, so a project with both runners runs only the test the tag names.
 
 ## Wiring it in a project
