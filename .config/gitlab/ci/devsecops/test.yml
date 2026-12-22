@@ -78,7 +78,7 @@ test:
 storyboard-coverage:
   stage: test
   needs: [] # Parallel, fast (~seconds): a git diff, no environment to boot.
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   # The guard needs only git + bash, both in the base image — skip the heavy
   # curl/task/dev:init:ci bootstrap so an unrelated setup hiccup can't mask it.
   before_script: []
@@ -101,7 +101,7 @@ storyboard-coverage:
 no-cheat:
   stage: test
   needs: [] # Parallel, fast (~seconds): a git diff, no environment to boot.
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   # The guard needs only git + bash, both in the base image — skip the heavy
   # curl/task/dev:init:ci bootstrap so an unrelated setup hiccup can't mask it.
   before_script: []

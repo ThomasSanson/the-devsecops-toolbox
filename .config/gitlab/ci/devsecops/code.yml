@@ -27,7 +27,7 @@ code:project:
   <<: *code_rules
 
 code:commitlint:
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   stage: code
   needs: []
   script:
@@ -35,7 +35,7 @@ code:commitlint:
   <<: *code_rules
 
 code:commitizen-check:
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   stage: code
   needs: []
   script:
@@ -43,7 +43,7 @@ code:commitizen-check:
   <<: *code_rules
 
 code:commitizen-bump-dry:
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   stage: code
   needs: []
   script:
@@ -51,7 +51,7 @@ code:commitizen-bump-dry:
   <<: *code_rules
 
 code:lizard:
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   stage: code
   needs: []
   script:
@@ -61,7 +61,7 @@ code:lizard:
     - !reference [.code-rules, rules]
 
 code:renovate-validate:
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   stage: code
   needs: []
   script:
@@ -69,7 +69,7 @@ code:renovate-validate:
   <<: *code_rules
 
 code:betterleaks:
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   variables:
     TASK_BETTERLEAKS_MODE: binary
   stage: code
@@ -79,7 +79,7 @@ code:betterleaks:
   <<: *code_rules
 
 code:megalinter:
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   image:
     name: ghcr.io/oxsecurity/megalinter:v10.1.0
     entrypoint: [""]
@@ -134,7 +134,7 @@ code:megalinter:
 
 # (Optional) Aggregator waiting for all checks
 code:all:
-  extends: .native-job
+  extends: [.native-job, .runner-retry]
   stage: code
   image: alpine:latest
   before_script: []

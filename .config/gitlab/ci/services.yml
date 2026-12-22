@@ -4,6 +4,14 @@
   tags: []
   services: []
 
+# When a runner can't start a job's container, GitLab runs the job once more.
+# The runner can fail after the script has finished: only extend this template
+# in a job that can safely run twice, never in one that deploys or publishes.
+.runner-retry:
+  retry:
+    max: 1
+    when: runner_system_failure
+
 # Project tasks keep Docker because their commands may start containers.
 .docker-job:
   extends: [.default-tags, .docker-variables]

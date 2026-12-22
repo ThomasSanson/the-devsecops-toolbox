@@ -33,6 +33,11 @@ const FILE_CHECKS = ['code:commitlint', 'code:commitizen-check', 'code:commitize
   'code:lizard', 'code:renovate-validate', 'code:betterleaks', 'code:megalinter', 'code:all', 'no-cheat']
 const PROJECT_JOBS = ['code:project', 'plan', 'build', 'test', 'release', 'deploy', 'operate', 'monitor', 'feedback']
 const OWNER_LABEL = 'io.digital-commons.e2e.run'
+// Issue #412: a check whose container a runner can't start runs once more.
+const RUNNER_FAILURE = 'runner_system_failure'
+// Docker refuses to mount anything under /proc, so a runner that mounts this
+// volume starts none of its containers, whatever the machine.
+const REFUSED_VOLUME = '/tmp:/proc/refused'
 // The JUnit report the fixture's health check writes, and its one case.
 const JUNIT_REPORT = 'project/tests/_output/junit/health.xml'
 const HEALTH_CASE = 'the Compose web application returns the expected HTTP response'
@@ -210,6 +215,45 @@ async function runPipeline () {
   throw new Error('The hybrid pipeline did not reach a terminal state')
 }
 
+// Every try of a pipeline's jobs, oldest first: the plain list only holds the
+// last try of each.
+async function listTries (pipelineId) {
+  const response = await freshGet(`${BASE_URL}/api/v4/projects/${state.projectId}/pipelines/${pipelineId}/jobs?include_retried=true&per_page=100`, state.headers)
+  assert.equal(response.status, 200)
+  return response.data.sort((a, b) => a.id - b.id)
+}
+
+async function pauseRunners (paused) {
+  const headers = await getRootHeaders()
+  for (const runner of [state.nativeRunner, state.dockerRunner]) {
+    const response = await freshPut(`${BASE_URL}/api/v4/runners/${runner.id}`, { paused }, headers)
+    assert.equal(response.status, 200)
+    assert.equal(response.data.paused, paused)
+  }
+}
+
+// One job, taken by a runner that can't start a container, then the runner
+// leaves. It runs in the story's own runner service.
+async function runOneJobOnBrokenRunner () {
+  const headers = await getRootHeaders()
+  const created = await createProjectRunner(state.projectId, headers)
+  assert.ok(created.status < 400, `Runner creation returned ${created.status}`)
+  const runner = { id: created.data.id, token: created.data.token, service: state.nativeService }
+  state.runners.push(runner)
+  const configured = await freshPut(`${BASE_URL}/api/v4/runners/${runner.id}`, { description: 'Runner that starts no container' }, headers)
+  assert.equal(configured.status, 200)
+  try {
+    docker('exec', runner.service, 'gitlab-runner', 'run-single', '--url', 'http://gitlab', '--token', runner.token, // DevSkim: ignore DS137138 -- Isolated test GitLab; never a deployed application endpoint.
+      '--executor', 'docker', '--docker-image', 'alpine:3.20', '--docker-network-mode', RUNNER_NET,
+      '--docker-volumes', REFUSED_VOLUME, '--max-builds', '1', '--wait-timeout', '120')
+  } catch (error) {
+    // The message of `error` holds the whole command, token included.
+    const log = String(error.stderr || '').replaceAll(runner.token, '<token>').slice(-2000)
+    throw new Error(`The broken runner ${runner.id} did not take its job:\n${log}`)
+  }
+  return runner
+}
+
 function job (name) {
   const found = state.jobs.find(job => job.name === name)
   assert.ok(found, `Missing job ${name}`)
@@ -319,6 +363,15 @@ storyboardStep(Given, 'I generate a self-hosted project using the saas-linux-med
   for (const name of PROJECT_JOBS) {
     assert.deepEqual(config[name].tags, [DOCKER_TAG], `${name} must retain its Docker runner`)
     assert.ok(config[name].services.some(service => service.name === 'docker:29-dind'), `${name} needs DinD`)
+  }
+  // Issue #412: a file check runs once more when a runner can't start its
+  // container. A job that runs the project's own tasks never does by itself.
+  for (const name of FILE_CHECKS) {
+    assert.equal(config[name].retry?.max, 1, `${name} must run once more`)
+    assert.deepEqual([config[name].retry.when].flat(), [RUNNER_FAILURE], `${name} must run again for a runner failure only`)
+  }
+  for (const name of PROJECT_JOBS.filter(name => name !== 'test')) {
+    assert.equal(config[name].retry, undefined, `${name} runs the project's own tasks: it must not run twice by itself`)
   }
   assert.equal(config['code:betterleaks'].variables.TASK_BETTERLEAKS_MODE, 'binary')
   const version = JSON.parse(fs.readFileSync(`${state.dir}/.config/megalinter/package.json`, 'utf8')).dependencies['mega-linter-runner']
@@ -483,6 +536,9 @@ storyboardStep(Then, 'MegaLinter starts directly in its own image on the unprivi
 storyboardStep(Then, 'MegaLinter rejects the misspelled word and the insecure URL and keeps its reports', async () => {
   const mega = job('code:megalinter')
   assert.equal(mega.status, 'failed')
+  // The mistake is in the code: a second try would hide nothing and cost a run.
+  assert.deepEqual((await listTries(state.pipelineId)).filter(current => current.name === mega.name).map(current => current.failure_reason),
+    ['script_failure'], 'A check that fails because of the code must not run again')
   const log = await trace(mega)
   assert.ok(log.includes(`Unknown word (${MISSPELLING})`), `The failure must be the deliberate spelling mistake:\n${stripAnsiEscapeSequences(log).slice(-6000)}`)
   assert.ok(!log.includes(`Unknown word (${PROJECT_WORD})`), 'The project dictionary must still be read')
@@ -526,6 +582,8 @@ storyboardStep(When, 'I update the project through Copier and correct both mista
   assert.deepEqual(git('diff', '--name-only').trim().split('\n'), ['project/README.md', SECURITY_FILE])
   git('add', 'project/README.md', SECURITY_FILE)
   git('commit', '--quiet', '-m', 'fix: correct spelling and use HTTPS')
+  // The next pipeline waits for the runner of the next step.
+  await pauseRunners(true)
   push()
   await waitForPushedBranch()
   const head = git('rev-parse', 'HEAD').trim()
@@ -557,8 +615,59 @@ storyboardStep(When, 'I update the project through Copier and correct both mista
   })
 })
 
-storyboardStep(Then, 'MegaLinter passes on the unprivileged runner and accepts both corrections', async () => {
+storyboardStep(When, 'a runner that can\'t start any container takes the first check of the new pipeline', async () => {
+  const sha = git('rev-parse', 'HEAD').trim()
+  // Every check that waits for nothing is queued: the runner takes the first.
+  const queued = FILE_CHECKS.filter(name => name !== 'code:all')
+  let id
+  for (const deadline = Date.now() + 60000; !id && Date.now() < deadline;) {
+    const pipeline = (await mergeRequestPipelines()).find(pipeline => pipeline.sha === sha)
+    const jobs = pipeline ? await listTries(pipeline.id) : []
+    if (queued.every(name => jobs.some(current => current.name === name && current.status === 'pending'))) id = pipeline.id
+    else await I.wait(2)
+  }
+  assert.ok(id, 'The push must start a pipeline that waits for a runner')
+  const runner = await runOneJobOnBrokenRunner()
+  const failed = (await listTries(id)).filter(current => current.status === 'failed')
+  assert.deepEqual(failed.map(current => [current.runner.id, current.failure_reason]), [[runner.id, RUNNER_FAILURE]],
+    'GitLab must blame the runner, not the code')
+  state.refused = failed[0]
+  assert.ok(FILE_CHECKS.includes(state.refused.name), `${state.refused.name} must be a file check`)
+  // Both other runners are paused: the second try can only be GitLab's.
+  let tries
+  for (const deadline = Date.now() + 60000; Date.now() < deadline;) {
+    tries = (await listTries(id)).filter(current => current.name === state.refused.name)
+    if (tries[1]?.status === 'pending') break
+    await I.wait(2)
+  }
+  assert.deepEqual(tries.map(current => current.status), ['failed', 'pending'], `GitLab must queue ${state.refused.name} again by itself`)
+  await jobLogFrame(I, 'runner-starts-no-container', state.projectName, state.refused.id, {
+    waitText: 'system failure',
+    height: 1000,
+    // That section names the job's image, whose version moves at every release.
+    fold: RUNNER_SECTIONS.slice(0, 1),
+    // The folder of the container that never started.
+    masks: [[/(mkdir\w* )\S+(?=\/proc\/refused)/g, '$1<container>']]
+  })
+})
+
+storyboardStep(Then, 'GitLab runs that check again by itself and it passes', async () => {
+  await pauseRunners(false)
   const status = await runPipeline()
+  assert.equal(status, 'success', `Failed jobs: ${state.jobs.filter(job => job.status === 'failed').map(job => job.name)}`)
+  const second = job(state.refused.name)
+  assert.notEqual(second.id, state.refused.id)
+  assert.equal(second.runner.id, state.nativeRunner.id)
+  // That check ran twice, every other check once.
+  const tries = (await listTries(state.pipelineId)).filter(current => FILE_CHECKS.includes(current.name))
+  assert.deepEqual(tries.filter(current => current.name === second.name).map(current => current.status), ['failed', 'success'])
+  assert.equal(tries.length, FILE_CHECKS.length + 1)
+  await jobLogFrame(I, 'check-passes-on-second-try', state.projectName, second.id, {
+    waitText: 'Job succeeded', height: 1000, fold: RUNNER_SECTIONS, from: 'Checking commit messages with commitlint'
+  })
+})
+
+storyboardStep(Then, 'MegaLinter passes on the unprivileged runner and accepts both corrections', async () => {
   const mega = job('code:megalinter')
   assert.equal(mega.status, 'success', stripAnsiEscapeSequences(await trace(mega)).slice(-6000))
   assert.ok((await trace(mega)).includes('Project lint reports ready'), 'The same project hook must run after the correction')
@@ -568,7 +677,6 @@ storyboardStep(Then, 'MegaLinter passes on the unprivileged runner and accepts b
   for (const linter of ['SPELL_CSPELL', 'REPOSITORY_DEVSKIM']) {
     assert.ok((await lintReport(mega, linter)).includes('[SUCCESS]'), `The ${linter} report must accept the corrected files`)
   }
-  assert.equal(status, 'success', `Failed jobs: ${state.jobs.filter(job => job.status === 'failed').map(job => job.name)}`)
   for (const current of state.jobs) {
     const native = FILE_CHECKS.includes(current.name)
     assert.equal(current.runner.id, native ? state.nativeRunner.id : state.dockerRunner.id, current.name)

@@ -6,6 +6,8 @@ Feature: Choose a runner according to the work a job does
   It also guards issue #162: the words a project adds to its own spelling
   dictionary survive a toolbox update. And issue #248: GitLab lists the
   project's test results, from the JUnit report its test job leaves behind.
+  And issue #412: when a runner can't start a check's container, GitLab runs
+  that check once more.
 
   Scenario: Generate a self-hosted project with separate runners for checks and Docker
     # Chapter: Choose the Docker runners
@@ -38,6 +40,16 @@ Feature: Choose a runner according to the work a job does
     # Note: Only four files changed. In .copier-answers.yml, _commit moves from 1.0.0 to 1.0.1, and the toolbox's own .config/jq/Taskfile.yml gains the line "# e2e-update-marker". The README and transport.js carry the two fixes. The runner tag, the project dictionary and the lint settings are not in the list: Copier kept them.
     # Copy: http://gitlab/<lambda-user>/<project>/-/compare/<before the push>...<after the push>
     When I update the project through Copier and correct both mistakes in the same merge request
+    # Chapter: Run a check again when the runner is at fault
+    # Note: The first try of code:commitlint in the pipeline of that push. The two runners above are paused, and a third one takes the job. Docker refuses the folder this runner wants to mount, so the container never starts and commitlint never reads a commit.
+    # Note: The log ends on "Job failed (system failure)": GitLab blames the runner, not the code.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/jobs/<first code:commitlint job>
+    When a runner that can't start any container takes the first check of the new pipeline
+    # Note: The second try of code:commitlint, which nobody asked for: GitLab queued it when the first one failed. The two runners are back, "Unprivileged file checks" took it, and the commit messages pass.
+    # Note: A check gets this second try only when the runner is at fault. MegaLinter's failure above came from the code, so it ran once.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/jobs/<second code:commitlint job>
+    Then GitLab runs that check again by itself and it passes
+    # Chapter: Read the corrected merge request
     # Note: The code:megalinter job of the new pipeline, seen from the same place in its log. devskim and cspell now pass, with the project's own word "hybridciword" still in the README, as the compare page above shows: the project dictionary came through the update. The reports are kept again under "Job artifacts", and the runner is still Unprivileged file checks.
     # Copy: http://gitlab/<lambda-user>/<project>/-/jobs/<code:megalinter job>
     Then MegaLinter passes on the unprivileged runner and accepts both corrections

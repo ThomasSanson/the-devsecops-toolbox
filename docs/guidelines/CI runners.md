@@ -39,6 +39,28 @@ For self-hosted Docker-in-Docker with TLS, use
 `gitlab_docker_host=tcp://docker:2376`, `gitlab_docker_tls_certdir=/certs` and
 `gitlab_docker_driver=overlay2`.
 
+## When a runner can't start a job
+
+Sometimes the runner fails before the check does: it can't start the job's
+container, and GitLab gives the job the failure reason `runner_system_failure`.
+GitLab then runs the file checks of the first row above once more by itself. A
+check that fails because of the code still goes red on its first try.
+
+The jobs of the second row run your project's tasks, which may deploy or publish,
+so they don't get this retry. `test` keeps its own: one more try, whatever the
+reason. To give the retry to a job of yours that can safely run twice, extend
+`.runner-retry`:
+
+```yaml
+my-check:
+  extends: [.native-job, .runner-retry]
+  stage: code
+  script:
+    - task project:my-check
+```
+
+If the job already sets `retry`, its own setting wins.
+
 ## MegaLinter
 
 The CI job starts directly in the pinned MegaLinter image. It installs the pinned
