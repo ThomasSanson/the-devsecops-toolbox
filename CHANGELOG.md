@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.3.4 (2026-12-23)
+
+### Fix
+
+- **deps**: update dependency lizard to v1.26.2
+
 ## 26.3.3 (2026-12-22)
 
 ### Fix
