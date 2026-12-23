@@ -117,7 +117,7 @@ Feature: A merge request that only changes deployment files does not wait for th
     # Chapter: Any other change keeps the whole pipeline
     # Note: The same merge request now changes application code too. GitLab creates all the jobs again, including code:lizard and no-cheat.
     Then adding application code to the merge request restores the whole pipeline
-    # Note: These fixture tasks print execution markers. The shipped build/test/deploy scripts must actually invoke them when the stored fallback keeps all jobs, despite a nonempty local deployment list.
+    # Note: These fixture tasks print execution markers. The shipped build/test/deploy scripts must actually invoke them when the stored fallback keeps all jobs, despite a nonempty local deployment list. The two cache sections are folded, because the order of their lines changes from one run to the next.
     Then build test and deploy actually execute when the stored policy keeps the full pipeline
     # Note: A failed plan leaves the previous selection active. Repair updates the project variable for new pipelines; already-created job graphs stay unchanged.
     Then a failed synchronization keeps the previous policy until a later plan repairs it

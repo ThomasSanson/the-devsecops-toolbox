@@ -258,7 +258,9 @@ storyboardStep(Then, 'a failed synchronization keeps the previous policy until a
 storyboardStep(Then, 'build test and deploy actually execute when the stored policy keeps the full pipeline', async () => {
   git('checkout', '-q', 'main')
   const originalTaskfile = fs.readFileSync(path.join(DIR, 'Taskfile.yml'), 'utf8')
-  write('Taskfile.yml', 'version: "3"\ndotenv: [.env.dev, .env.dist]\ntasks:\n' + ['build', 'test', 'deploy'].map(name => `  ${name}:\n    cmds: ["echo EXECUTED-${name}"]\n`).join(''))
+  // Silent: Task names each command on stderr, the marker comes on stdout, and
+  // the job log doesn't keep the order of the two streams.
+  write('Taskfile.yml', 'version: "3"\ndotenv: [.env.dev, .env.dist]\ntasks:\n' + ['build', 'test', 'deploy'].map(name => `  ${name}:\n    silent: true\n    cmds: ["echo EXECUTED-${name}"]\n`).join(''))
   const image = docker('inspect', '--format', '{{.Config.Image}}', composeService('codeceptjs')).trim()
   const ci = fs.readFileSync(path.join(DIR, '.gitlab-ci.yml'), 'utf8')
   write('.gitlab-ci.yml', ci + `\n.docker-job:\n  image:\n    name: ${image}\n    pull_policy: never\n  before_script: []\n  services: []\n` +
@@ -294,7 +296,12 @@ storyboardStep(Then, 'build test and deploy actually execute when the stored pol
     assert.ok(trace.includes(`EXECUTED-${name}`), `The created ${name} job must not exit before its task`)
   }
   const build = jobs.find(job => job.name === 'build')
-  await jobLogFrame(I, 'full-fallback-executes', state.pub.projectName, build.id, { waitText: 'EXECUTED-build', projectNames: [state.pub.projectName] })
+  // The runner writes each cache section on both streams too: folded.
+  await jobLogFrame(I, 'full-fallback-executes', state.pub.projectName, build.id, {
+    waitText: 'EXECUTED-build',
+    fold: ['Restoring cache', 'Saving cache'],
+    projectNames: [state.pub.projectName]
+  })
   git('checkout', '-q', 'main')
   write('Taskfile.yml', originalTaskfile)
   assert.equal((await updateProjectVariable(state.pub.projectName, REGEXP, { value: PATTERN }, state.pub.headers)).status, 200)

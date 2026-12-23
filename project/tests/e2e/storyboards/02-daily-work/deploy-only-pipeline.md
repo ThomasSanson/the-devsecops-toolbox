@@ -84,7 +84,7 @@ The same merge request now changes application code too. GitLab creates all the 
 
 [![Then build test and deploy actually execute when the stored policy keeps the full pipeline](../../screenshots/base/02-daily-work/deploy-only-pipeline/full-fallback-executes.webp)](../../screenshots/base/02-daily-work/deploy-only-pipeline/full-fallback-executes.webp)
 
-These fixture tasks print execution markers. The shipped build/test/deploy scripts must actually invoke them when the stored fallback keeps all jobs, despite a nonempty local deployment list.
+These fixture tasks print execution markers. The shipped build/test/deploy scripts must actually invoke them when the stored fallback keeps all jobs, despite a nonempty local deployment list. The two cache sections are folded, because the order of their lines changes from one run to the next.
 
 </td>
 </tr>
