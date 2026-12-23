@@ -2,6 +2,17 @@
 
 # Changelog
 
+## 26.4.0 (2026-12-23)
+
+### Feat
+
+- **ci**: warn in yellow when a change touches the product without a storyboard
+
+### Fix
+
+- **ci**: run the storyboard warning once more when the runner can't start its container
+- **ci**: keep the storyboard warning off a merge request that only changes deployment files
+
 ## 26.3.6 (2026-12-23)
 
 ### Fix
