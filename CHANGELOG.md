@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.3.5 (2026-12-23)
+
+### Fix
+
+- **test**: look for the tag in the folder Compose copies
+
 ## 26.3.4 (2026-12-23)
 
 ### Fix
