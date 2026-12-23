@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.3.6 (2026-12-23)
+
+### Fix
+
+- **release**: change the protection of main in place, never delete it
+
 ## 26.3.5 (2026-12-23)
 
 ### Fix
