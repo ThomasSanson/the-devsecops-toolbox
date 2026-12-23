@@ -173,7 +173,7 @@ Read the acts in order and you follow one developer from an empty project all th
 - [**build-coverage-example**](02-daily-work/build-coverage-example.md): A generated project adds a frontend service with no build task. The build check refuses it and prints the task it is missing, and that task, pasted as printed into project/Taskfile.yml, satisfies the check.
   Chapters: A new service without its build task.
   Replay: `task project:test:e2e -- --grep "@build-coverage-example"`
-- [**tag-per-runner**](02-daily-work/tag-per-runner.md): In a project that tests with CodeceptJS and pytest, `task test -- --grep "@date-figee"` runs only the Python test that carries the tag, CodeceptJS starts nothing, and the toolbox proves the failure is real.
+- [**tag-per-runner**](02-daily-work/tag-per-runner.md): In a project that tests with CodeceptJS and pytest, `task test -- --grep "@date-figee"` runs only the Python test that carries the tag, CodeceptJS starts nothing, and the toolbox proves the failure is real. A project whose compose command starts with `cd project` finds its scenario by its tag too, and a tests folder that does not exist stops the task with an error.
   Replay: `task project:test:e2e -- --grep "@tag-per-runner"`
 - [**browser-cleanup**](02-daily-work/browser-cleanup.md): A test run through codeceptjs:docker fails, and the browser container it started stops with it: no container of the run is left running.
   Replay: `task project:test:e2e -- --grep "@browser-cleanup"`

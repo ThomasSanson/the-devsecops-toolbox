@@ -5,7 +5,7 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 4 steps · 4 frames
+> 6 steps · 6 frames
 
 **On this page**
 
@@ -102,6 +102,55 @@ Some teams split their suite with a regular expression instead of a tag: here ev
 
 ```shell
 task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="docker compose -p acme-tags -f project/tests/browser/docker-compose.yml" TASK_CODECEPTJS_TESTS_PATH_HOST=project/tests/e2e -- --shard 2/3 --grep '^(?![\s\S]*\s@slow(?=\s|$))' 2>&1 | grep -o 'codeceptjs got: .*'; echo "exit code ${PIPESTATUS[0]}"
+```
+
+</details>
+
+</td>
+</tr>
+</table>
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**5. And a compose command that starts with cd project runs the scenario its tag names**
+
+</th>
+<th width="50%">
+
+**6. And a tests folder that does not exist stops the task with an error**
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![And a compose command that starts with cd project runs the scenario its tag names](../../screenshots/base/02-daily-work/tag-per-runner/tag-found-after-cd-project.webp)](../../screenshots/base/02-daily-work/tag-per-runner/tag-found-after-cd-project.webp)
+
+Some projects move to their project folder before they call Docker Compose, so they give the tests folder from there: tests/e2e is project/tests/e2e. The toolbox looks for @home in that folder and finds the scenario, so CodeceptJS starts and receives the tag.
+
+<details>
+<summary>Command</summary>
+
+```shell
+task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="cd project && docker compose -p acme-tags -f tests/browser/docker-compose.yml" TASK_CODECEPTJS_TESTS_PATH_HOST=tests/e2e -- --grep "@home" 2>&1 | grep -o 'codeceptjs got: .*'; echo "exit code ${PIPESTATUS[0]}"
+```
+
+</details>
+
+</td>
+<td width="50%" valign="top">
+
+[![And a tests folder that does not exist stops the task with an error](../../screenshots/base/02-daily-work/tag-per-runner/missing-tests-folder.webp)](../../screenshots/base/02-daily-work/tag-per-runner/missing-tests-folder.webp)
+
+The same command, with the tests folder misspelled: tests/e2 instead of tests/e2e. The task stops before it starts anything, names the folder it looked for and ends with exit code 1, so nobody takes it for a test that passed.
+
+<details>
+<summary>Command</summary>
+
+```shell
+task codeceptjs:docker TASK_CODECEPTJS_COMPOSE_COMMAND="cd project && docker compose -p acme-tags -f tests/browser/docker-compose.yml" TASK_CODECEPTJS_TESTS_PATH_HOST=tests/e2 -- --grep "@home"; echo "exit code $?"
 ```
 
 </details>
