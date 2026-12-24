@@ -216,6 +216,44 @@ function prepareAgentsMoveTemplate () {
   return tpl
 }
 
+// Copier hid a rejected change in a git-ignored .rej file until 9.15.2.
+const OLD_COPIER_RELEASE = 'copier==9.14.3'
+
+/**
+ * Build a versioned template whose 1.0.0 is a toolbox release from before
+ * 23.0.19: it ships OLD_COPIER_RELEASE, git-ignores *.rej, and has the
+ * Commitizen and MegaLinter settings of 22.1.7. Its 1.0.1 is the working tree.
+ * The project updates with the copier of the release it is ON, so this is the
+ * only way to see what an old copier does with today's toolbox.
+ */
+function prepareOldCopierTemplate () {
+  const tpl = tmpDir('e2e-old-copier')
+  run(`mkdir -p ${tpl} && cp -a ${TEMPLATE_SRC}/. ${tpl} && chown -R "$(id -u):$(id -g)" ${tpl}`)
+  const old = {
+    '.config/copier/requirements.txt': () => `${OLD_COPIER_RELEASE}\n`,
+    '.gitignore': text => /^\*\.rej$/m.test(text) ? text : `${text}\n*.rej\n`,
+    '.config/commitizen/cz.yaml.jinja': text => text
+      .replace('  pre_bump_hooks:\n    - task commitizen:format\n', '')
+      .replace('    - VERSION\n', '    - VERSION\n    - iac/helm/Chart.yaml:version\n'),
+    '.config/megalinter/config.yml.jinja': text => text.replace(/(^EXTENDS: .*\n)[\s\S]*$/m, '$1')
+  }
+  const current = {}
+  for (const [file, before] of Object.entries(old)) {
+    current[file] = fs.readFileSync(`${tpl}/${file}`, 'utf8')
+    const text = before(current[file])
+    if (text === current[file] && file !== '.gitignore') throw new Error(`Fixture setup: ${file} already is what release 1.0.0 shipped`)
+    fs.writeFileSync(`${tpl}/${file}`, text)
+  }
+  run('git init --quiet --initial-branch=main', tpl)
+  run('git config user.email "e2e@test.local" && git config user.name "E2E"', tpl)
+  run('git add -A && git commit --quiet --no-verify -m "chore: template release 1.0.0 (old copier)"', tpl)
+  run('git tag 1.0.0', tpl)
+  for (const [file, text] of Object.entries(current)) fs.writeFileSync(`${tpl}/${file}`, text)
+  run('git add -A && git commit --quiet --no-verify -m "chore: template release 1.0.1"', tpl)
+  run('git tag 1.0.1', tpl)
+  return tpl
+}
+
 const LYCHEE_CONFIG = '.config/lychee/config.toml'
 // The release before the toolbox's lychee settings had an accept list of their
 // own, and the release that brings it (the working tree).
@@ -302,6 +340,7 @@ module.exports = {
   TASKFILE_LINE_RELEASED,
   OLD_WORKFLOWS,
   AGENTS_MOVE_RELEASE_LINE,
+  OLD_COPIER_RELEASE,
   LYCHEE_CONFIG,
   LYCHEE_RELEASE_BEFORE,
   LYCHEE_RELEASE,
@@ -310,6 +349,7 @@ module.exports = {
   prepareCspellMigrationTemplate,
   prepareConflictTemplate,
   prepareAgentsMoveTemplate,
+  prepareOldCopierTemplate,
   prepareLycheeAcceptTemplate,
   renderProjectFromTemplate,
   updateProject,

@@ -66,3 +66,26 @@ Feature: A toolbox release changes a line I edited myself, and the update merge 
     # Note: The page of .agents/rules/stability.md on the update branch, the conflict highlighted. The release did not change this rule, it moved it, so Copier cannot tell the team's line from the toolbox's copy.
     # Note: The team's line waits under "<<<<<<< before updating", for the developer to keep or drop before merging. Nothing was lost.
     And the team's line in that toolbox rule waits between conflict markers in the rule's new place
+
+  # A third story on the same promise, for a project that stayed on a toolbox
+  # release from before 23.0.19 (issue #416). A project updates with the Copier
+  # it already has, 9.14.3 there. That Copier leaves a change it cannot merge
+  # in a .rej file, and looks for those files with git status: while the
+  # toolbox git-ignored *.rej, it found none, and the project's version went
+  # back to 0.1.0 without a word. The second file is the one of issue #351: the
+  # MegaLinter clean-up used to stop the update on its conflict markers.
+  @old-copier-update
+  Scenario: a project that updates with an old Copier keeps its version number
+    # Chapter: The project has its own version and its own MegaLinter line
+    # Note: The project came from toolbox release 1.0.0, which ships Copier 9.14.3. The developer moves the version from 0.1.0 to 0.5.1 and adds one line to the MegaLinter settings, then pushes the commit to the main branch.
+    # Note: GitLab's page for that commit: the new version in .config/commitizen/cz.yaml and VERSION, and the added line in .config/megalinter/config.yml.
+    # Copy: sed -i 's/version: 0.1.0/version: 0.5.1/' .config/commitizen/cz.yaml && echo 0.5.1 > VERSION && echo 'SPELL_LYCHEE_DISABLE_ERRORS: true' >> .config/megalinter/config.yml && git commit -qam "chore: release 0.5.1 and let broken links pass" && git push -q
+    Given a project on an old toolbox release moved its version to 0.5.1 and added a line to its MegaLinter settings
+    # Chapter: The release changes the same files, and nothing is dropped
+    # Note: The first line shows the Copier this project has, 9.14.3. The developer asks for release 1.0.1, which changes both files too.
+    # Note: The MegaLinter settings changed at the same place on both sides. The clean-up skips that file and says so, then the update goes on, warns about it, and opens its merge request.
+    # Copy: cat .config/copier/requirements.txt && task devsecops:update
+    When the toolbox update, run by the old Copier, warns about the MegaLinter settings and runs to its end
+    # Note: GitLab's page for .config/commitizen/cz.yaml on the update branch, the version highlighted: still 0.5.1, with the release's own changes around it. Before, it was back to 0.1.0, and the next release of the project failed.
+    # Note: The MegaLinter line waits under "<<<<<<< before updating" in .config/megalinter/config.yml, for the developer to settle before merging. Not shown here; the test reads it on the update branch.
+    Then the update branch keeps the project's version 0.5.1 and its MegaLinter line

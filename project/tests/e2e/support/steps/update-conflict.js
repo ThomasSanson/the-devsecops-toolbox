@@ -15,6 +15,10 @@
  * from .agent/ to .agents/, with the team's own rule and its edit to a toolbox
  * rule in the old folder: the commit page, the terminal run, then the update
  * branch on GitLab (its tree, and the one file left in conflict).
+ *
+ * @old-copier-update: the same promise for a project on a toolbox release that
+ * shipped Copier 9.14.3, which runs the update: the project's version and its
+ * MegaLinter setting reach the merge request, and the update runs to its end.
  */
 const crypto = require('crypto')
 const { I, GitLabUserPage } = inject()
@@ -36,7 +40,7 @@ const {
 } = require('../helpers/gitlabApi')
 const { freshGet } = require('../helpers/http')
 const { PROJECT_DIR, setupManualUpdateTerminal, teardownJourneyTerminal } = require('../helpers/journeyContainer')
-const { prepareConflictTemplate, prepareAgentsMoveTemplate, removeRendered, OLD_WORKFLOWS, AGENTS_MOVE_RELEASE_LINE, COPIER_RUN_MASKS } = require('../helpers/copierRender')
+const { prepareConflictTemplate, prepareAgentsMoveTemplate, prepareOldCopierTemplate, removeRendered, OLD_WORKFLOWS, AGENTS_MOVE_RELEASE_LINE, OLD_COPIER_RELEASE, COPIER_RUN_MASKS } = require('../helpers/copierRender')
 const { openTerminal, terminalCard } = require('../terminal/capture')
 const { gitlabUrl, gitlabFrame, unfoldFileTree, inNewTab } = require('../helpers/gitlabCard')
 const { storyboardStep } = require('../../../../../.config/codeceptjs/storyboard')
@@ -381,6 +385,71 @@ storyboardStep(Then, "the team's line in that toolbox rule waits between conflic
   }
   await inNewTab(I, () => gitlabFrame(I, 'conflict-in-moved-rule', gitlabUrl.file(state.project, UPDATE_BRANCH, MOVED_EDITED_RULE, [start + 1, end + 1]), {
     waitText: '<<<<<<< before updating',
+    height: 900,
+    hide: ['.file-header-content small']
+  }))
+})
+
+const CZ_FILE = '.config/commitizen/cz.yaml'
+const LINT_FILE = '.config/megalinter/config.yml'
+const LINT_LINE = 'SPELL_LYCHEE_DISABLE_ERRORS: true'
+const OWN_COMMIT = 'chore: release 0.5.1 and let broken links pass'
+const OWN_EDIT = `sed -i 's/version: 0.1.0/version: 0.5.1/' ${CZ_FILE} && echo 0.5.1 > VERSION && echo '${LINT_LINE}' >> ${LINT_FILE} && git commit -qam "${OWN_COMMIT}" && git push -q`
+const OLD_COPIER_RUN = 'cat .config/copier/requirements.txt && task devsecops:update'
+
+// Off camera: release 1.0.0 of the old-copier template, generated and pushed.
+// Then the project's own commit, the card's # Copy run as is. On camera:
+// GitLab's page for it.
+storyboardStep(Given, 'a project on an old toolbox release moved its version to 0.5.1 and added a line to its MegaLinter settings', async () => {
+  await generatedProjectOnGitLab('oldcopier', prepareOldCopierTemplate(), { builds_access_level: 'disabled' })
+  inProject(OWN_EDIT)
+
+  const root = await getRootHeaders()
+  const commits = await listCommits(state.project, 'main', root)
+  if (commits[0].title !== OWN_COMMIT) throw new Error(`Expected the main branch on "${OWN_COMMIT}", found "${commits[0].title}"`)
+  expectLines(await getRepositoryFile(state.project, CZ_FILE, 'main', root), ['  version: 0.5.1', '    - iac/helm/Chart.yaml:version'], 'The version settings on the main branch')
+  expectLines(await getRepositoryFile(state.project, LINT_FILE, 'main', root), [LINT_LINE], 'The MegaLinter settings on the main branch')
+  await gitlabFrame(I, 'own-commit', gitlabUrl.commit(state.project, commits[0].id), {
+    waitText: LINT_LINE,
+    height: 1000,
+    textMasks: [[new RegExp(`${commits[0].id}|${commits[0].id.slice(0, 8)}`), '']]
+  })
+})
+
+// The command the developer types, and its whole output. The twins: the one
+// warning names the MegaLinter settings, the clean-up skips that file and says
+// so, no .rej file is left behind, and the merge request is open.
+storyboardStep(When, 'the toolbox update, run by the old Copier, warns about the MegaLinter settings and runs to its end', async () => {
+  await openTerminal(I, state.container, { width: 1430, height: 1000 })
+  const screen = await terminalCard(I, 'update-run', OLD_COPIER_RUN, {
+    timeoutMs: 300000,
+    mask: [...COPIER_RUN_MASKS.slice(1), [new RegExp(state.project, 'g'), 'project']]
+  })
+  if (!screen.includes(OLD_COPIER_RELEASE)) throw new Error(`Expected the project to run ${OLD_COPIER_RELEASE}:\n${screen}`)
+  const warned = screen.split('\n').filter(line => line.includes(CONFLICT_WARNING))
+  if (warned.length !== 1 || !warned[0].includes(`${LINT_FILE}:`)) throw new Error(`Expected one conflict warning, for ${LINT_FILE}: the update hid the project's change:\n${screen}`)
+  if (!screen.includes(`[megalinter migration] skipped ${LINT_FILE}`)) throw new Error(`Expected the MegaLinter clean-up to skip ${LINT_FILE}:\n${screen}`)
+  const rejected = inProject("find . -name '*.rej' -not -path './.git/*'")
+  if (rejected) throw new Error(`Expected no .rej file, found:\n${rejected}`)
+  const open = (await listProjectMergeRequests(state.project, await getRootHeaders(), '?state=opened')).data || []
+  if (!open.some(m => m.source_branch === UPDATE_BRANCH && m.target_branch === 'main')) throw new Error(`Expected an open merge request from ${UPDATE_BRANCH}, found ${JSON.stringify(open.map(m => m.title))}`)
+})
+
+// The version settings on the update branch, the version highlighted. The
+// twins: the release's own change to that file arrived too, and the project's
+// MegaLinter line waits between copier's markers.
+storyboardStep(Then, "the update branch keeps the project's version 0.5.1 and its MegaLinter line", async () => {
+  const root = await getRootHeaders()
+  const version = (await getRepositoryFile(state.project, CZ_FILE, UPDATE_BRANCH, root)).split('\n')
+  expectLines(version.join('\n'), ['  version: 0.5.1', '    - task commitizen:format'], 'The version settings on the update branch')
+  if (version.some(line => /version: 0\.1\.0|iac\/helm|^<{7} /.test(line))) throw new Error(`Expected version 0.5.1 alone and the release's file list in ${CZ_FILE}:\n${version.join('\n')}`)
+  const lint = (await getRepositoryFile(state.project, LINT_FILE, UPDATE_BRANCH, root)).split('\n')
+  const start = lint.indexOf('<<<<<<< before updating')
+  const middle = lint.indexOf('=======')
+  if (start < 0 || !lint.slice(start, middle).includes(LINT_LINE)) throw new Error(`Expected the project's line between conflict markers in ${LINT_FILE}:\n${lint.join('\n')}`)
+  const line = version.indexOf('  version: 0.5.1') + 1
+  await inNewTab(I, () => gitlabFrame(I, 'version-kept', gitlabUrl.file(state.project, UPDATE_BRANCH, CZ_FILE, [line, line]), {
+    waitText: 'version: 0.5.1',
     height: 900,
     hide: ['.file-header-content small']
   }))
