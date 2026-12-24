@@ -123,6 +123,8 @@ const RELEASE_CUT = 'Release version cut locally'
 // protection worker. Seconds in practice; the ceiling is only there so a
 // genuinely broken API fails loud instead of spinning.
 const LOCK_MAIN_TIMEOUT_MS = 30000
+// How long that worker may take to protect main after the first push.
+const GITLAB_PROTECTS_MAIN_TIMEOUT_MS = 120000
 
 function lambdaUser () {
   return process.env.TASK_GITLAB_LAMBDA_USER
@@ -153,6 +155,17 @@ async function protectionRuleId (projectName, headers) {
     `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/protected_branches/main`, headers
   )
   return (res.data && res.data.id) || null
+}
+
+// Every rule named main. GitLab checks that the name is free, then creates the
+// rule: two creations at the same moment both pass, and main carries two rules.
+// The /protected_branches/main address shows only one of them.
+async function mainRules (projectName, headers) {
+  const res = await freshGet(
+    `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/protected_branches?per_page=100`, headers
+  )
+  if (!Array.isArray(res.data)) throw new Error(`Cannot list the protection rules (status ${res.status}): ${JSON.stringify(res.data)}`)
+  return res.data.filter(rule => rule.name === 'main')
 }
 
 // main is protected the way the toolbox leaves it at rest: nobody may push
@@ -295,6 +308,8 @@ function pushFeatToMain (repoDir, token) {
 // protection reappears between the two calls and the POST answers 422 "Name has
 // already been taken" — on a loaded runner, often enough to redden the shard.
 // So retry the pair until main really reads push=0, and let the DELETE speak.
+// The worker can also land at the same moment as the POST and leave a second
+// rule: go round again until main carries one rule only.
 async function lockMainToNoOne (projectName, headers) {
   const enc = encodedProjectPath(projectName)
   const deadline = Date.now() + LOCK_MAIN_TIMEOUT_MS
@@ -310,11 +325,26 @@ async function lockMainToNoOne (projectName, headers) {
       `${BASE_URL}/api/v4/projects/${enc}/protected_branches?name=main&merge_access_level=40&push_access_level=0`,
       {}, headers
     )
-    if (res.status < 400) return
     last = res
+    if (res.status < 400) {
+      const rules = await mainRules(projectName, headers)
+      if (rules.length === 1) return
+      last = { status: res.status, data: rules }
+    }
     await sleep(1000)
   }
   throw new Error(`Failed to lock main to No one (status ${last.status}): ${JSON.stringify(last.data)}`)
+}
+
+// After the FIRST push to main, let GitLab's worker protect the branch before
+// anyone touches the rule: once its rule is there, it creates no other.
+async function waitForGitLabProtection (projectName, headers) {
+  const deadline = Date.now() + GITLAB_PROTECTS_MAIN_TIMEOUT_MS
+  while (Date.now() < deadline) {
+    if ((await mainRules(projectName, headers)).length) return
+    await sleep(1000)
+  }
+  throw new Error(`GitLab did not protect main within ${GITLAB_PROTECTS_MAIN_TIMEOUT_MS / 1000}s of the first push`)
 }
 
 // Wait for the feat push's bootstrap pipeline to actually exist (GitLab creates
@@ -640,6 +670,7 @@ storyboardStep(Given, 'a release job on the main branch crashes mid-push while i
   // Start from the toolbox's resting state: main locked to No one, so the
   // release's temporary open (0 -> 40) is a real transition and the final
   // re-lock is a real proof.
+  await waitForGitLabProtection(PROJECT_NAME, rootHeaders)
   await lockMainToNoOne(PROJECT_NAME, rootHeaders)
   // Clear the feat push's bootstrap pipeline BEFORE the runner registers, so no
   // rival release job holds the `release` resource_group.
@@ -694,6 +725,8 @@ storyboardStep(Then, 'the main branch is locked again even though the release cr
   if (ruleAfterRelease !== ruleBeforeRelease) {
     throw new Error(`The release replaced the protection rule of main (id ${ruleBeforeRelease} before, ${ruleAfterRelease} after): it must change it in place`)
   }
+  const rules = await mainRules(PROJECT_NAME, rootHeaders)
+  if (rules.length !== 1) throw new Error(`Expected one protection rule on main after the release, got ${rules.length}: ${JSON.stringify(rules)}`)
 
   // The repository settings, their "Protected branches" section opened the way
   // a reader clicks it, and brought to the top of the card.
