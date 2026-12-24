@@ -141,6 +141,13 @@ def validated_updates():
                 "Refusing to migrate linked or external MegaLinter configuration: "
                 + str(file)
             )
+        if any(line.startswith("<<<<<<< ") for line in file.read_text().splitlines()):
+            print(
+                f"[megalinter migration] skipped {file}: it holds conflict markers. "
+                "Resolve the conflict; the next update migrates it.",
+                file=sys.stderr,
+            )
+            continue
         # Parsed from the file itself, a syntax error names the file.
         with file.open() as stream:
             yaml.compose(stream, Loader=yaml.SafeLoader)

@@ -31,7 +31,8 @@ _migrations:
       # is editing the very lines the release replaces. Leave the word in place and
       # copier writes conflict markers into config.json, which stops being valid
       # JSON and takes cspell down with it (copier < 9.15.2 hid this: the conflict
-      # landed in a gitignored .rej that copier then skipped — copier-org/copier#2668).
+      # landed in a .rej, which our .gitignore hid from copier until #416 —
+      # copier-org/copier#2668).
       # Emptied on both sides, the hunk merges clean and the word is already safe
       # in config.project.json.
       - >-

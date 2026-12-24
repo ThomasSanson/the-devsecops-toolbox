@@ -473,8 +473,9 @@ megalinter-reports/
 **/_output/
 **/screenshots/diff/
 tmp/
-*.rej
 *.db
+# Never ignore Copier's reject files here: a Copier older than 9.15.2 looks for
+# them with git status, and drops the project's changes when it finds none.
 
 ### Specific Helm Chart Indices ###
 project/public/helm/index.yaml
