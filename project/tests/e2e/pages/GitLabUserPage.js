@@ -79,7 +79,10 @@ class GitLabUserPage {
     await I.waitForElement('#user_login', 60)
     await I.fillField('#user_login', username)
     await I.fillField('#user_password', password)
-    await I.click('[data-testid="sign-in-button"]')
+    // These clicks wait for the page they open. A busy GitLab signed the user in
+    // but needed more than the 5s a click gets by default to show the next page.
+    const opensPage = { timeout: 60000 }
+    await I.click('[data-testid="sign-in-button"]', null, opensPage)
     await I.wait(3)
     const url = await I.grabCurrentUrl()
     if (url.includes('password/new') || url.includes('user_settings/password')) {
@@ -88,7 +91,7 @@ class GitLabUserPage {
       await I.fillField('Current password', password)
       await I.fillField('New password', newPassword)
       await I.fillField('Confirm password', newPassword)
-      await I.click('Update password')
+      await I.click('Update password', null, opensPage)
       await I.wait(3)
 
       // After password update GitLab redirects to sign_in
@@ -97,7 +100,7 @@ class GitLabUserPage {
         await I.waitForElement('#user_login', 60)
         await I.fillField('#user_login', username)
         await I.fillField('#user_password', newPassword)
-        await I.click('[data-testid="sign-in-button"]')
+        await I.click('[data-testid="sign-in-button"]', null, opensPage)
         await I.wait(3)
       }
     }
