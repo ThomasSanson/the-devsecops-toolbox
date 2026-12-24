@@ -7,9 +7,15 @@
  * GitLab kept the answer "not protected" in its cache (issue #295).
  *
  * These tests run the real lock task, and the script the release opens the
- * branch with, against a stand-in GitLab on loopback that keeps one rule and
+ * branch with, against a stand-in GitLab on loopback that keeps the rules and
  * records each request. The rule must never be deleted, the lock must write
  * nothing when the rule is already strict, and a refused change must fail.
+ *
+ * GitLab also protects the default branch by itself, a moment after the first
+ * push. When its rule lands at the same moment as the one the installation
+ * creates, main carries two rules and the more open one wins: Maintainers can
+ * push. The @one-rule-on-main tests run the real installation script and the
+ * real lock on that case.
  * Run in the suite's container, where /workspace holds the repository:
  *
  *   node --test project/tests/unit/release-protection-in-place.test.js
@@ -24,8 +30,10 @@ const { execFileSync, spawn } = require('child_process')
 
 const REPO = fs.existsSync('/workspace/.config/glab/Taskfile.yml') ? '/workspace' : path.resolve(__dirname, '../../..')
 const SCRIPT = path.join(REPO, '.config/glab/release-protection.sh')
+const INSTALL_SCRIPT = path.join(REPO, '.config/glab/protected-branch.sh')
 const TOKEN = 'release-token-for-the-test'
-const RULES_PATH = `/api/v4/projects/${encodeURIComponent('group/project')}/protected_branches`
+const PROJECT_PATH = `/api/v4/projects/${encodeURIComponent('group/project')}`
+const RULES_PATH = `${PROJECT_PATH}/protected_branches`
 const RULE_PATH = `${RULES_PATH}/main`
 const GRAPHQL_PATH = '/api/graphql'
 const RULE_ID = 7
@@ -43,46 +51,60 @@ function rule ({ push = [level(0)], merge = [level(40)], codeOwner } = {}) {
 
 const NOT_FOUND = { message: '404 Not found' }
 
-// POST /protected_branches: creates the rule, 409 when it exists.
+// POST /protected_branches: creates the rule, 409 when it exists. `races` is
+// how many creations GitLab's own rule still lands on at the same moment.
 function createRule (state, query) {
   if (state.rule) return [409, { message: "Protected branch 'main' already exists" }]
-  state.rule = rule({
+  const created = rule({
     push: [level(Number(query.get('push_access_level')))],
     merge: [level(Number(query.get('merge_access_level')))]
   })
-  state.rule.id = RULE_ID + 1
-  return [201, state.rule]
+  created.id = state.nextRuleId++
+  state.rules.push(created)
+  if (state.races > 0) {
+    state.races--
+    state.rules.push({ ...rule({ push: [level(40)] }), id: state.nextRuleId++ })
+  }
+  return [201, created]
 }
 
 // branchRuleUpdate: replaces the push and merge levels of the same rule.
 function updateRule (state, input) {
   if (state.refuse) return [200, { data: { branchRuleUpdate: { errors: ['Failed to update branch rule'] } } }]
-  if (!state.rule || input.id !== `gid://gitlab/Projects::BranchRule/${state.rule.id}`) {
+  const target = state.rules.find(found => input.id === `gid://gitlab/Projects::BranchRule/${found.id}`)
+  if (!target) {
     return [200, { data: { branchRuleUpdate: null }, errors: [{ message: 'The resource that you are attempting to access does not exist' }] }]
   }
   const protection = input.branchProtection
-  state.rule.push_access_levels = protection.pushAccessLevels.map(l => level(l.accessLevel))
-  state.rule.merge_access_levels = protection.mergeAccessLevels.map(l => level(l.accessLevel))
-  state.rule.allow_force_push = protection.allowForcePush ?? false
-  if ('code_owner_approval_required' in state.rule) state.rule.code_owner_approval_required = protection.codeOwnerApprovalRequired ?? true
+  target.push_access_levels = protection.pushAccessLevels.map(l => level(l.accessLevel))
+  target.merge_access_levels = protection.mergeAccessLevels.map(l => level(l.accessLevel))
+  target.allow_force_push = protection.allowForcePush ?? false
+  if ('code_owner_approval_required' in target) target.code_owner_approval_required = protection.codeOwnerApprovalRequired ?? true
   return [200, { data: { branchRuleUpdate: { errors: [] } } }]
 }
 
-// One protection rule, kept and changed the way GitLab does: GET reads it,
-// DELETE removes it, POST creates it (409 when it exists), and the GraphQL
-// mutation branchRuleUpdate replaces its push and merge levels in place.
+// The protection rules, kept and changed the way GitLab does: GET on the list
+// answers them all, GET and DELETE on the name reach the first one only, POST
+// creates one (409 when it exists), and the GraphQL mutation branchRuleUpdate
+// replaces the push and merge levels of one rule in place.
 const ROUTES = {
+  [`GET ${PROJECT_PATH}`]: () => [200, { permissions: { project_access: { access_level: 40 }, group_access: null } }],
+  [`GET ${RULES_PATH}`]: state => [200, state.rules],
   [`GET ${RULE_PATH}`]: state => state.rule ? [200, state.rule] : [404, NOT_FOUND],
-  [`DELETE ${RULE_PATH}`]: state => {
-    state.rule = null
-    return [204]
-  },
+  [`DELETE ${RULE_PATH}`]: state => state.rules.shift() ? [204] : [404, NOT_FOUND],
   [`POST ${RULES_PATH}`]: (state, request) => createRule(state, request.query),
   [`POST ${GRAPHQL_PATH}`]: (state, request) => updateRule(state, JSON.parse(request.body).variables.input)
 }
 
-async function standInGitLab (initialRule, { refuse = false } = {}) {
-  const state = { rule: initialRule, refuse, requests: [] }
+async function standInGitLab (initialRules, { refuse = false, races = 0 } = {}) {
+  const state = {
+    rules: [initialRules].flat().filter(Boolean),
+    get rule () { return this.rules[0] },
+    nextRuleId: RULE_ID + 1,
+    refuse,
+    races,
+    requests: []
+  }
   const server = http.createServer((request, response) => {
     let body = ''
     request.on('data', chunk => { body += chunk })
@@ -155,10 +177,39 @@ async function open (gitlab) {
   }
 }
 
+// glab, reduced to `glab api [--method M] <path>`: it calls the stand-in, prints
+// the answer, and fails on an HTTP error as glab does.
+const GLAB = `#!/usr/bin/env node
+const args = process.argv.slice(2)
+if (args.shift() !== 'api') process.exit(0)
+const at = args.indexOf('--method')
+const method = at < 0 ? 'GET' : args.splice(at, 2)[1]
+fetch(process.env.STAND_IN_API_URL + '/' + args[0], { method }).then(async answer => {
+  process.stdout.write(await answer.text())
+  process.exitCode = answer.ok ? 0 : 1
+})
+`
+
+// The script the installation protects main with.
+async function install (gitlab) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'protected-branch-'))
+  try {
+    const project = path.join(dir, 'project')
+    execFileSync('git', ['init', '--quiet', project])
+    execFileSync('git', ['-C', project, 'remote', 'add', 'origin', 'https://gitlab.test/group/project.git'])
+    fs.writeFileSync(path.join(dir, 'glab'), GLAB, { mode: 0o755 })
+    const env = { ...process.env, HOME: dir, PATH: `${dir}:${process.env.PATH}`, STAND_IN_API_URL: gitlab.apiUrl }
+    return await run('bash', [INSTALL_SCRIPT], { cwd: project, env })
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 const deletes = gitlab => gitlab.requests.filter(r => r.method === 'DELETE')
 const writes = gitlab => gitlab.requests.filter(r => r.method !== 'GET')
 const mutations = gitlab => gitlab.requests.filter(r => r.path === GRAPHQL_PATH).map(r => JSON.parse(r.body).variables.input)
 const pushLevels = gitlab => gitlab.rule.push_access_levels.map(l => l.access_level)
+const everyPushLevel = gitlab => gitlab.rules.map(found => found.push_access_levels.map(l => l.access_level))
 
 test('@release-protection-in-place the lock writes nothing when the rule already says No one', async () => {
   const gitlab = await standInGitLab(rule({ codeOwner: false }))
@@ -255,6 +306,58 @@ test('@release-protection-in-place a missing rule is created strict, never delet
     assert.deepEqual(deletes(gitlab), [], `Nothing must be deleted:\n${out}`)
     assert.deepEqual(pushLevels(gitlab), [0], 'The new rule lets no one push')
     assert.deepEqual(gitlab.rule.merge_access_levels.map(l => l.access_level), [40], 'The new rule lets Maintainers merge')
+  } finally {
+    gitlab.close()
+  }
+})
+
+test('@one-rule-on-main the installation leaves one strict rule when GitLab adds its own at the same moment', async () => {
+  const gitlab = await standInGitLab(null, { races: 1 })
+  try {
+    const { code, out } = await install(gitlab)
+
+    assert.equal(code, 0, `The installation must recover:\n${out}`)
+    assert.deepEqual(everyPushLevel(gitlab), [[0]], `main must carry one rule, push=No one:\n${out}`)
+  } finally {
+    gitlab.close()
+  }
+})
+
+test('@one-rule-on-main the installation replaces two rules left on main by one strict rule', async () => {
+  const gitlab = await standInGitLab([rule(), { ...rule({ push: [level(40)] }), id: 3 }])
+  try {
+    const { code, out } = await install(gitlab)
+
+    assert.equal(code, 0, `The installation must succeed:\n${out}`)
+    assert.deepEqual(everyPushLevel(gitlab), [[0]], `main must carry one rule, push=No one:\n${out}`)
+  } finally {
+    gitlab.close()
+  }
+})
+
+test('@one-rule-on-main the installation fails when main still carries two rules after its last try', async () => {
+  const gitlab = await standInGitLab(null, { races: Infinity })
+  try {
+    const { code, out } = await install(gitlab)
+
+    assert.notEqual(code, 0, `The installation must not announce a protected branch:\n${out}`)
+    assert.doesNotMatch(out, /Done!/, 'The log must not say main is configured')
+    assert.match(out, /2 protection rules/, 'The log must say why')
+  } finally {
+    gitlab.close()
+  }
+})
+
+test('@one-rule-on-main the lock closes the second rule when the first one is already strict', async () => {
+  const gitlab = await standInGitLab([rule(), { ...rule({ push: [level(40)] }), id: 3 }])
+  try {
+    const { code, out } = await lock(gitlab)
+
+    assert.equal(code, 0, `The lock must succeed:\n${out}`)
+    assert.deepEqual(everyPushLevel(gitlab), [[0], [0]], `No rule may let anyone push:\n${out}`)
+    assert.deepEqual(deletes(gitlab), [], 'No rule may be deleted')
+    assert.equal(mutations(gitlab).length, 1, 'The strict rule must be left untouched')
+    assert.match(out, /Default branch protection restored \(push=No one\)/, 'The log must say main was open')
   } finally {
     gitlab.close()
   }
