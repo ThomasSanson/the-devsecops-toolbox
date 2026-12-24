@@ -75,7 +75,9 @@ class GitLabProjectPage {
     await I.waitForElement('#project_visibility_level_20', 5)
     await I.checkOption('#project_visibility_level_20')
 
-    await I.click('Create project')
+    // The click waits for the page it opens. A busy GitLab needed 6s to create
+    // the project and show it, more than the 5s a click gets by default.
+    await I.click('Create project', null, { timeout: 60000 })
     await I.wait(3)
   }
 }

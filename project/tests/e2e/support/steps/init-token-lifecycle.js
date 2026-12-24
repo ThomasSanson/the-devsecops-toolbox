@@ -282,8 +282,15 @@ async function variablesFrame (frameName) {
       if (!await I.grabNumberOfVisibleElements(open)) await I.click('Expand', '#js-cicd-variables-settings')
       await I.waitForElement(open, 30)
       await I.waitForVisible(table, 30)
-      await I.click('Reveal values', table)
-      await I.waitForElement('[data-testid="revealedValue"]', 30)
+      await I.waitForElement(`${table} [data-testid="hiddenValue"]`, 30)
+      // A click sent while the section still opens can be lost: click again
+      // until the values show. The wait below still fails if they never do.
+      const revealed = `${table} [data-testid="revealedValue"]`
+      for (let tries = 0; tries < 5 && !await I.grabNumberOfVisibleElements(revealed); tries++) {
+        await I.click('Reveal values', table)
+        await I.wait(1)
+      }
+      await I.waitForElement(revealed, 30)
     },
     // Runs after the mask, right before the capture.
     scrollTo: async () => {
