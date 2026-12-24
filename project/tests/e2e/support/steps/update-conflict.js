@@ -401,7 +401,7 @@ const OLD_COPIER_RUN = 'cat .config/copier/requirements.txt && task devsecops:up
 // Then the project's own commit, the card's # Copy run as is. On camera:
 // GitLab's page for it.
 storyboardStep(Given, 'a project on an old toolbox release moved its version to 0.5.1 and added a line to its MegaLinter settings', async () => {
-  await generatedProjectOnGitLab('oldcopier', prepareOldCopierTemplate(), { builds_access_level: 'disabled' })
+  await generatedProjectOnGitLab('old-copier', prepareOldCopierTemplate(), { builds_access_level: 'disabled' })
   inProject(OWN_EDIT)
 
   const root = await getRootHeaders()
