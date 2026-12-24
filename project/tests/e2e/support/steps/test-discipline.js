@@ -181,27 +181,77 @@ function expectDiffPaths (paths) {
     seen => seen.length === paths.length && paths.every(p => seen.includes(p)))
 }
 
+// What the Changes tab must count for the latest push, read from the diff the
+// API serves: the files, the lines of each one (as the file tree prints them,
+// sorted), and the totals. A binary file has no line to count.
+async function expectedCounters () {
+  const files = (((await mrApi('/changes')) || {}).changes || []).map(({ diff }) => {
+    const lines = diff.startsWith('@@') ? diff.split('\n') : []
+    return { added: lines.filter(l => l.startsWith('+')).length, removed: lines.filter(l => l.startsWith('-')).length }
+  })
+  const total = key => files.reduce((sum, file) => sum + file[key], 0)
+  return {
+    tab: String(files.length),
+    tree: files.map(f => `+${f.added} -${f.removed}`).sort(),
+    total: `+${total('added')} -${total('removed')}`
+  }
+}
+
+// The same counters, as the open page prints them.
+function shownCounters () {
+  return I.executeScript(() => {
+    const text = (el, sel) => ((el.querySelector(sel) || {}).textContent || '').trim()
+    return {
+      tab: text(document, '.js-changes-tab-count'),
+      tree: Array.from(document.querySelectorAll('[data-testid="file-tree-container"] .file-row-stats'))
+        .map(row => `${text(row, '[data-testid="file-added-lines"]')} ${text(row, '[data-testid="file-removed-lines"]')}`).sort(),
+      total: `+${text(document, '[data-testid="js-file-addition-line"]')} -${text(document, '[data-testid="js-file-deletion-line"]')}`
+    }
+  })
+}
+
+// GitLab folds the file tree away for a one-file diff: open it, so every
+// Changes card has the same layout and the tree counts the files.
+function openFileTree () {
+  return I.executeScript(() => {
+    if (document.querySelector('[data-testid="file-tree-container"], .diff-tree-list, [class*="tree-list-holder"]')) return
+    const toggle = Array.from(document.querySelectorAll('button')).find(b =>
+      /file browser|file tree|hide files|show files/i.test(`${b.getAttribute('aria-label') || ''} ${b.title || ''}`))
+    if (toggle) toggle.click()
+  })
+}
+
 // The Changes tab with its file tree: the page a reviewer opens to see WHICH
 // files are in play. `newText` is something only the latest push shows: GitLab
 // can serve the previous diff for a moment, and a reload fetches the new one.
+// The text alone is not enough: the page loads its counters and its file tree
+// ONCE, apart from the diff, so they can still tell the previous push beside the
+// new lines, and only a reload corrects them.
 async function changesFrame (frameName, newText, height) {
   await gitlabFrame(I, frameName, gitlabUrl.mr(gate.pub.projectName, gate.mrIid, 'diffs'), {
     height,
     prepare: async () => {
-      const deadline = Date.now() + 60000
-      while (!await I.executeScript(text => document.body.innerText.includes(text), newText)) {
-        if (Date.now() > deadline) throw new Error(`The Changes tab never displayed ${newText}`)
+      const deadline = Date.now() + 120000
+      for (;;) {
+        const hasText = await I.executeScript(text => document.body.innerText.includes(text), newText)
+        let shown = null
+        let expected = null
+        if (hasText) {
+          await openFileTree()
+          await settlePage(I)
+          expected = await expectedCounters()
+          shown = await shownCounters()
+          if (JSON.stringify(shown) === JSON.stringify(expected)) return
+        }
+        if (Date.now() > deadline) {
+          throw new Error(hasText
+            ? `The Changes tab counts ${JSON.stringify(shown)}, the latest push is ${JSON.stringify(expected)}`
+            : `The Changes tab never displayed ${newText}`)
+        }
         await I.wait(5)
         await I.refreshPage()
+        await settlePage(I)
       }
-      // GitLab folds the file tree away for a one-file diff: open it, so every
-      // Changes card has the same layout and the tree counts the files.
-      await I.executeScript(() => {
-        if (document.querySelector('[data-testid="file-tree-container"], .diff-tree-list, [class*="tree-list-holder"]')) return
-        const toggle = Array.from(document.querySelectorAll('button')).find(b =>
-          /file browser|file tree|hide files|show files/i.test(`${b.getAttribute('aria-label') || ''} ${b.title || ''}`))
-        if (toggle) toggle.click()
-      })
     }
   })
 }
