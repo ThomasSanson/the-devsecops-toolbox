@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.4.3 (2026-12-24)
+
+### Fix
+
+- **copier**: show project changes as conflicts when an old Copier runs the update
+
 ## 26.4.2 (2026-12-24)
 
 ### Fix
