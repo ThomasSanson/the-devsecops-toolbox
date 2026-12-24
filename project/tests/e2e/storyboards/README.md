@@ -191,6 +191,9 @@ Read the acts in order and you follow one developer from an empty project all th
 - [**agents-move**](03-evolution/agents-move.md): The release that moves the AI agent files from .agent to .agents keeps the team's own work: its rule moves with the toolbox's, the toolbox rules it never touched update cleanly, and only its edit to a toolbox rule is left between conflict markers.
   Chapters: The team's work sits in the old .agent folder · The release moves the folder, and only the team's edit is left to settle.
   Replay: `task project:test:e2e -- --grep "@agents-move"`
+- [**old-copier-update**](03-evolution/old-copier-update.md): A project that stayed on an old toolbox release updates with the Copier it already has, 9.14.3. Its version number comes through, and the one setting both sides changed is left between conflict markers instead of being dropped.
+  Chapters: The project has its own version and its own MegaLinter line · The release changes the same files, and nothing is dropped.
+  Replay: `task project:test:e2e -- --grep "@old-copier-update"`
 - [**15. render-matrix**](03-evolution/render-matrix.md): The default render is canonical, and each Copier answer changes exactly what it promises, nothing more.
   Chapters: What the default project looks like on GitLab · The default project passes its own YAML linter · Each answer changes exactly what it promises, one branch per answer · The default project keeps every fix of the toolbox's own files.
   Replay: `task project:test:e2e -- --grep "@render-matrix"`

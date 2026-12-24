@@ -52,7 +52,7 @@ exports.config = {
       }
     },
     VisualHelper: {
-      require: './support/helpers/collectingVisual.js', // Temporary, issue #416.
+      require: '../../../.config/codeceptjs/visual-helper.js',
       baselineDir: './screenshots/base/',
       diffDir: './screenshots/diff/',
       actualDir: './_output/',
