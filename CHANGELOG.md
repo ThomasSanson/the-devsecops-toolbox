@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.4.1 (2026-12-24)
+
+### Fix
+
+- **deps**: update gitlab/gitlab-runner docker tag to v19.7.0
+
 ## 26.4.0 (2026-12-23)
 
 ### Feat
