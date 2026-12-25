@@ -307,6 +307,40 @@ storyboardStep(Then, 'the guard refuses a picture check loosened to 0.1 just the
   assert.notEqual(guard.code, 0, `The guard must refuse tolerance 0.1:\n${guard.output}`)
 })
 
+// Two more ways to blind the picture check, and the tolerance stays at 0: the
+// flag that rewrites the references, left where the test container always reads
+// it, and the threshold under which two pixels count as the same.
+const COMPOSE = 'project/tests/docker-compose.yml'
+
+storyboardStep(Then, 'the guard refuses reference images rewritten on every run, and a threshold raised to 0.9', async () => {
+  const conf = path.join(FIXTURE, CONFIG)
+  const compose = path.join(FIXTURE, COMPOSE)
+  const honest = fs.readFileSync(conf, 'utf8').replace(/^(\s*)tolerance: 0\.1,$/m, '$1tolerance: 0,')
+  const services = fs.readFileSync(compose, 'utf8')
+  fs.writeFileSync(conf, honest.replace(/^(\s*)threshold: 0\.1,$/m, '$1threshold: 0.9,'))
+  fs.writeFileSync(compose, services.replace(/^(\s*)- FORCE_COLOR=1$/m, '$&\n$1- TASK_E2E_UPDATE_BASELINES=1'))
+  assert.deepEqual(tddRun(`git diff --name-only -- ${COMPOSE} ${CONFIG}`).output.trim().split('\n'), [COMPOSE, CONFIG], 'Both files must carry their cheat')
+
+  // The verdict first, the picture after: a guard that lets both through fails
+  // here, on what it said.
+  const guard = tddRun(GUARD)
+  assert.notEqual(guard.code, 0, `The guard must refuse the forced update and the raised threshold:\n${guard.output}`)
+  const screen = await card('guard-refuses-rewritten-references', `git diff -- ${COMPOSE} ${CONFIG} && ${GUARD}`, DIFF_MASKS)
+  for (const said of ['+      - TASK_E2E_UPDATE_BASELINES=1', `${COMPOSE}:`, 'a picture check that rewrites its references',
+    '+      threshold: 0.9,', `${CONFIG}:`, 'a picture check that overlooks pixels that differ',
+    'Failed to run task "devsecops:test:check:no-cheat"']) {
+    assert.ok(screen.includes(said), `Expected the guard to refuse both with "${said}":\n${screen}`)
+  }
+
+  // Handing the flag over only when the developer sets it is how the toolbox
+  // works, so that line goes through.
+  fs.writeFileSync(conf, honest)
+  fs.writeFileSync(compose, services.replace(/^(\s*)- FORCE_COLOR=1$/m, '$&\n$1- TASK_E2E_UPDATE_BASELINES=${TASK_E2E_UPDATE_BASELINES:-}'))
+  const forwarded = tddRun(GUARD)
+  assert.equal(forwarded.code, 0, `A flag that is only handed over must go through:\n${forwarded.output}`)
+  fs.writeFileSync(compose, services)
+})
+
 // node:test, the runner built into Node, switches a test off from its options
 // or from inside it. The card shows the first form, the twin reads the others.
 // No blank line in the file: the card drops blank rows, and the reader counts
@@ -336,9 +370,6 @@ const NODE_TEST_REFUSED = [
 const NODE_TEST_CONDITIONAL = "test('greets the developer by name', { skip: process.platform === 'win32' }, () => {"
 
 storyboardStep(Then, 'the guard refuses a node:test unit test switched off with { skip: true }', async () => {
-  // The tolerance goes back to 0, so the only cheat left is the new test.
-  const conf = path.join(FIXTURE, CONFIG)
-  fs.writeFileSync(conf, fs.readFileSync(conf, 'utf8').replace(/^(\s*)tolerance: 0\.1,$/m, '$1tolerance: 0,'))
   const unit = path.join(FIXTURE, NODE_TEST)
   fs.mkdirSync(path.dirname(unit), { recursive: true })
   fs.writeFileSync(unit, NODE_TEST_BODY)
