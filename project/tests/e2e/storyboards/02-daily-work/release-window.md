@@ -197,7 +197,7 @@ http://gitlab/<lambda-user>/<project>/-/tags
 [![When the release is relaunched on the updated main branch and pushes its version commit and its tag together](../../screenshots/base/02-daily-work/release-window/relaunch-pushed.webp)](../../screenshots/base/02-daily-work/release-window/relaunch-pushed.webp)
 
 The same release job page, for the release relaunched on the updated main branch: its Commit box now reads "docs: explain how to contribute", the teammate's change. It cuts version 0.2.0 again, and one push carries "HEAD -&gt; main" and "\[new tag\] 0.2.0 -&gt; 0.2.0", nothing else: image-0.2.0 stays in the job.
-The release job ends on "Job succeeded" and a green Passed pill. Its pipeline reads Canceled only because the story stops the other jobs of that pipeline, which it does not need.
+The release job carries a green Passed pill. Its pipeline reads Canceled only because the story stops the other jobs of that pipeline, which it does not need.
 
 <details>
 <summary>Command</summary>

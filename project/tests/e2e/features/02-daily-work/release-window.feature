@@ -68,7 +68,7 @@ Feature: A release that fails leaves nothing broken behind
     Then the project still has no tag after the rejected push
     # Chapter: The relaunched release pushes its version commit and its tag together
     # Note: The same release job page, for the release relaunched on the updated main branch: its Commit box now reads "docs: explain how to contribute", the teammate's change. It cuts version 0.2.0 again, and one push carries "HEAD -> main" and "[new tag] 0.2.0 -> 0.2.0", nothing else: image-0.2.0 stays in the job.
-    # Note: The release job ends on "Job succeeded" and a green Passed pill. Its pipeline reads Canceled only because the story stops the other jobs of that pipeline, which it does not need.
+    # Note: The release job carries a green Passed pill. Its pipeline reads Canceled only because the story stops the other jobs of that pipeline, which it does not need.
     # Copy: http://gitlab/<lambda-user>/<project>/-/jobs/<id>
     When the release is relaunched on the updated main branch and pushes its version commit and its tag together
     # Note: The tags page now lists one tag, 0.2.0, on "build: bump version 0.1.0 → 0.2.0", the version commit at the tip of the main branch. image-0.2.0, the tag the publish step kept in the job, never reached GitLab.

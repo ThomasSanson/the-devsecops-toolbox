@@ -113,10 +113,12 @@ Read the acts in order and you follow one developer from an empty project all th
   token that was right is kept. A forced refresh that GitLab refuses halfway keeps the release token that works, and
   init finishes one that stopped halfway. One `task devsecops:reload` then puts a drifted project back (main branch
   protection, pipeline file, both tokens) and leaves the project's own settings and its release version where they are.
+  Each token is kept for the jobs that use it, once the main branch has the jobs that name their environment.
   Chapters: A revoked release token is rebuilt · A duplicate token and a tampered variable are repaired · A variable
   that signs in as another token is fixed · A release token that cannot push is rebuilt · A variable that lost its
   guards gets them back, with the same token · A refresh that fails keeps the release token that works · A refresh cut
-  short is finished by the next init · A project that drifted is put back in one command.
+  short is finished by the next init · A project that drifted is put back in one command · A project from an earlier
+  toolbox keeps its tokens until its jobs are ready.
   Replay: `task project:test:e2e -- --grep "@self-healing"`
 - [**10. release-window**](02-daily-work/release-window.md): A release that fails leaves nothing broken behind: the main branch re-locks itself, no tag is pushed for an image that was never published, and a rejected push leaves no tag on its own, so the relaunch publishes the version commit with its tag and leaves no push token behind. A scheduled pipeline or one started by hand with no new version publishes nothing, while a merge request still rehearses the release.
   Chapters: The push window always closes · A release that cannot publish its image pushes nothing · A rejected push publishes nothing · The relaunched release pushes its version commit and its tag together · The push token is not left behind · A pipeline with no new version publishes nothing.
