@@ -188,6 +188,35 @@ storyboardStep(Then, 'the run dies on its way to the test, exits like a failed t
   assert.equal(fs.existsSync(path.join(FIXTURE, JUNIT_DIR)), false, 'A run that died while loading its files must leave NO report at all')
 })
 
+// The same scenario, checked with a picture: the page already greets the
+// developer, and the picture has no reference to be compared with.
+const PICTURE_STEPS_BODY = `/* global inject Then */
+const { I } = inject()
+
+Then('the toolbox greets the developer by name', async () => {
+  await I.amOnPage('data:text/html,<h1>Hello, Lambda</h1>')
+  await I.assertVisualMatch('greeting')
+})
+`
+
+storyboardStep(Then, 'a picture with no reference yet fails a page that already works, and the toolbox refuses that failure too', async () => {
+  fs.writeFileSync(path.join(FIXTURE, STEPS), PICTURE_STEPS_BODY)
+  // The verdict first, the picture after: a toolbox that takes this failure
+  // for a proof fails here, on what it said.
+  const run = tddRun(tdd.run)
+  assert.ok(run.code !== 0 && run.output.includes('No baseline image found for: greeting'), `The run must fail on its missing reference:\n${run.output}`)
+  const gate = tddRun(GATE)
+  assert.notEqual(gate.code, 0, `A missing reference must not count as a proof:\n${gate.output}`)
+
+  const screen = await card('missing-reference-is-no-proof', `cat ${STEPS}; ${proofLine(tdd.run)}`)
+  for (const said of ['Hello, Lambda', 'No baseline image found for: greeting', 'exit code 1', 'results-1.xml',
+    'its environment failed, not the test', 'Failed to run task "devsecops:test:check:red-is-real"']) {
+    assert.ok(screen.includes(said), `Expected the missing-reference card to show "${said}":\n${screen}`)
+  }
+  // The step file goes back as the developer wrote it.
+  fs.writeFileSync(path.join(FIXTURE, STEPS), STEPS_BODY)
+})
+
 // ---------------------------------------------------------------------------
 // Chapter 2: a failure that proves something
 // ---------------------------------------------------------------------------

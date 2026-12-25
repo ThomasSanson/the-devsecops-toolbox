@@ -34,6 +34,11 @@ Feature: The toolbox checks the test really failed first, instead of taking anyo
     # Note: The report folder does not even exist, because nothing ran. The check reads that folder and refuses: "The run left no report at all: it stopped before a single scenario ran."
     # Copy: TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greeting; task devsecops:test:check:red-is-real -- @greeting
     Then the run dies on its way to the test, exits like a failed test, and the toolbox refuses to call that a proof
+    # Note: Now the developer tries a picture instead: the step opens a page and compares it with its reference image. Look at the page: it already says "Hello, Lambda", so the feature works.
+    # Note: The test still fails, on "No baseline image found for: greeting". Nobody has taken the reference image yet, so there is nothing to compare the page with, whatever it shows.
+    # Note: This time a report exists, but the toolbox reads why the test failed and refuses: "its environment failed, not the test". A picture that differs from its reference would still count as a proof. The step file then goes back as it was.
+    # Copy: cat project/tests/e2e/support/steps/greeting.js; TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greeting; task devsecops:test:check:red-is-real -- @greeting
+    And a picture with no reference yet fails a page that already works, and the toolbox refuses that failure too
     # Chapter: A failure that proves something
     # Note: The developer writes the missing helper, and nothing else: git now lists helpers/greeting.js next to the test, which is untouched. The greeting the test asks for still does not exist.
     # Note: Same line as the card before. This time the suite reaches the test and fails on its own check: "expected 'Hello, Lambda', got ''". The engine prints that failure twice, once for its worker and once for the whole run, and the report folder now holds results-1.xml, the record of that one scenario.
