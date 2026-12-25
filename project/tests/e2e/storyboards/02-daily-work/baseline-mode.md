@@ -5,7 +5,7 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 7 steps · 7 frames
+> 8 steps · 8 frames
 
 **On this page**
 
@@ -96,7 +96,7 @@ git status lists the deleted reference and nothing else: no check wrote a refere
 </th>
 <th width="50%">
 
-
+**6. And a story whose two pictures differ runs to its end and names them both**
 
 </th>
 </tr>
@@ -113,7 +113,12 @@ git status lists the deleted page reference and nothing else: the page check no 
 </td>
 <td width="50%" valign="top">
 
+[![And a story whose two pictures differ runs to its end and names them both](../../screenshots/base/02-daily-work/baseline-mode/baseline-mode-two-pictures.webp)](../../screenshots/base/02-daily-work/baseline-mode/baseline-mode-two-pictures.webp)
 
+Now a story of three sentences on the same page. The first one takes a picture of the whole page, the second one of its right half alone, and the orange box is on both. The third one only reads the title.
+One run is enough to know everything: the story goes on after the first picture, reaches its last sentence, then fails with the exit code 1 and names the two pictures, each with the share of its pixels that differ.
+
+`codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @two-pictures 2>&1 | grep -E "mismatch|pictures? differ|storyboard frame|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots`
 
 </td>
 </tr>
@@ -127,12 +132,12 @@ git status lists the deleted page reference and nothing else: the page check no 
 <tr>
 <th width="50%">
 
-**6. When the flag is exactly 1 on the developer's machine, both references are rewritten with the captured pixels**
+**7. When the flag is exactly 1 on the developer's machine, both references are rewritten with the captured pixels**
 
 </th>
 <th width="50%">
 
-**7. Then the merge request shows each old reference next to its new pixels, for a reviewer to accept**
+**8. Then the merge request shows each old reference next to its new pixels, for a reviewer to accept**
 
 </th>
 </tr>
