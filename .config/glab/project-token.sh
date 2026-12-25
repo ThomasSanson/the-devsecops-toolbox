@@ -139,7 +139,7 @@ has_no_pipeline() {
 # The API path of the CI/CD variable $1, of its copy for environment $2 if given.
 ci_variable_path() {
   local path="projects/${PROJECT_PATH_ENCODED}/variables/$1"
-  [ -z "${2:-}" ] || path="${path}?filter%5Benvironment_scope%5D=$(printf '%s' "$2" | jq -sRr @uri)"
+  [ -z "${2:-}" ] || path="${path}?filter[environment_scope]=$(printf '%s' "$2" | jq -sRr @uri)"
   echo "$path"
 }
 

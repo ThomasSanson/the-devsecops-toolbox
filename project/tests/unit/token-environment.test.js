@@ -137,7 +137,7 @@ async function init (state, ...options) {
     const config = path.join(dir, 'glab')
     fs.mkdirSync(config)
     fs.writeFileSync(path.join(config, 'config.yml'), `hosts:\n  ${HOST}:\n    api_host: ${api}\n    api_protocol: http\n`, { mode: 0o600 })
-    const env = { ...process.env, HOME: dir, GLAB_CONFIG_DIR: config, GITLAB_HOST: HOST, GITLAB_TOKEN: DEVELOPER, NO_PROXY: '127.0.0.1' }
+    const env = { ...process.env, HOME: dir, GLAB_CONFIG_DIR: config, GITLAB_HOST: HOST, GITLAB_TOKEN: DEVELOPER, NO_PROXY: '*' }
     const { code, out } = await new Promise(resolve => {
       const child = spawn('task', ['-d', dir, 'glab:commitizen-token', ...options], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] })
       let out = ''
