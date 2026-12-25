@@ -10,7 +10,8 @@
  *
  * Chapters 1 to 7 share one project, set up through workspaceRepo (a clone, a
  * copy of /workspace and a first `task devsecops:init`). Chapter 8 renders its
- * own project from the versioned template, so the reload has answers to read.
+ * own project from the versioned template, so the reload has answers to read,
+ * and chapter 9 goes on with it.
  */
 
 const fs = require('fs')
@@ -33,6 +34,7 @@ const {
   listProjectMergeRequests,
   listProjectPipelines,
   getRepositoryFile,
+  lintProjectCi,
   listCommits
 } = require('../helpers/gitlabApi')
 const { bootstrapWorkspaceRepo, runTaskInRepoCaptured } = require('../helpers/workspaceRepo')
@@ -454,6 +456,22 @@ async function assertVariableGuards (expected) {
   }
 }
 
+// GitLab gives a variable only to the jobs that name its environment, and to
+// every job when the environment is "*".
+async function openToEveryJob (name) {
+  const res = await updateProjectVariable(projectName, name, { value: await variableValue(name), environment_scope: '*' }, await getRootHeaders())
+  if (res.status >= 400) throw new Error(`Failed to open "${name}" to every job (${res.status})`)
+}
+
+async function assertVariableEnvironments (expected) {
+  for (const [name, environment] of Object.entries(expected)) {
+    const { data } = await readProjectVariable(projectName, name, await getRootHeaders())
+    if (data.environment_scope !== environment) {
+      throw new Error(`Expected "${name}" to be kept for the environment "${environment}", GitLab says "${data.environment_scope}"`)
+    }
+  }
+}
+
 // init prints what it did and never a token: neither the value it found in the
 // variable nor the one it left there.
 async function runInitPrinting (lines) {
@@ -543,6 +561,20 @@ storyboardStep(Then, 'GitLab still lists the same release token, because init re
   const { active } = await assertReleaseTokens(1, 6)
   if (active[0].id !== guardedTokenId) throw new Error(`init replaced the release token ${guardedTokenId} with ${active[0].id}`)
   await tokensFrame('tokens-kept', [2, 6])
+})
+
+storyboardStep(When, 'someone opens that variable to every job of the pipeline', async () => {
+  await openToEveryJob(TOKEN)
+  await assertVariableEnvironments({ [TOKEN]: '*' })
+  await variablesFrame('variables-every-job')
+})
+
+storyboardStep(When, 'the developer runs init again, only the release jobs can read the variable', async () => {
+  await runInitPrinting([`Token '${TOKEN}' exists and is valid`, ...INIT_DONE])
+  await assertVariableEnvironments({ [TOKEN]: 'release', [RENOVATE_TOKEN]: 'renovate' })
+  await assertVariableGuards({ masked: true, protected: true })
+  await assertVariableIsToken(TOKEN, guardedTokenId)
+  await variablesFrame('variables-release-jobs')
 })
 
 // ===========================================================================
@@ -777,12 +809,10 @@ async function provisionGeneratedProject (name) {
   runTask('task devsecops:init:configure')
 }
 
-storyboardStep(Given, 'a project the framework set up, whose main branch someone then loosened by hand', async () => {
-  await provisionGeneratedProject(RELOAD_PROJECT)
-  tokenIdsBeforeReload = await automationTokenIds()
+// What a maintainer clicking through the settings does: drop the strict rule
+// and let Maintainers push to the main branch again.
+async function loosenMainBranch () {
   const headers = await getRootHeaders()
-  // What a maintainer clicking through the settings does: drop the strict rule
-  // and let Maintainers push to the main branch again.
   await freshDelete(protectedBranchUrl(), headers)
   const res = await freshPost(
     `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/protected_branches?name=main&merge_access_level=40&push_access_level=40`,
@@ -792,6 +822,12 @@ storyboardStep(Given, 'a project the framework set up, whose main branch someone
   if (!(await pushAccessLevels()).includes(40)) {
     throw new Error('Expected main to allow Maintainer pushes after the hand loosening')
   }
+}
+
+storyboardStep(Given, 'a project the framework set up, whose main branch someone then loosened by hand', async () => {
+  await provisionGeneratedProject(RELOAD_PROJECT)
+  tokenIdsBeforeReload = await automationTokenIds()
+  await loosenMainBranch()
   await protectedBranchFrame('reload-branch-loosened')
 })
 
@@ -918,4 +954,64 @@ storyboardStep(Then, 'the developer sends the restored pipeline file back throug
     waitText: HAND_EDIT,
     prepare: () => I.waitForText('1 merge request', 60)
   })
+})
+
+// ===========================================================================
+// Chapter 9, same project: the order an update from an earlier toolbox goes
+// through. Its jobs name no environment, so a token kept for one would no
+// longer reach the release. init must wait for the update on the main branch.
+// ===========================================================================
+
+const JOBS_BY_ENVIRONMENT = { release: ['plan', 'release'], renovate: ['feedback'] }
+const ENVIRONMENT_LINES = /^ {2}environment:\n(?: {4}.*\n)+/m
+
+async function assertJobEnvironments (expected) {
+  const { data } = await lintProjectCi(projectName, await getRootHeaders())
+  const actual = Object.fromEntries((data.jobs || []).map(job => [job.name, job.environment]))
+  for (const [job, environment] of Object.entries(expected)) {
+    if (actual[job] !== environment) {
+      throw new Error(`Expected the job "${job}" on main to name the environment ${environment}, GitLab says ${actual[job]}`)
+    }
+  }
+}
+
+function pushToMain (title) {
+  git(`git commit --quiet --no-verify -am "${title}" && git push -q --no-verify origin HEAD:main`)
+}
+
+storyboardStep(When, 'the developer runs init while the main branch still has the jobs of an earlier toolbox, every job keeps reading both tokens', async () => {
+  await loosenMainBranch()
+  git('git switch -q main')
+  for (const job of Object.values(JOBS_BY_ENVIRONMENT).flat()) {
+    const file = `${repoDirFor(projectName)}/.config/gitlab/ci/devsecops/${job}.yml`
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(ENVIRONMENT_LINES, ''))
+  }
+  pushToMain('chore: go back to the jobs of an earlier toolbox')
+  await assertJobEnvironments({ plan: null, release: null, feedback: null })
+  for (const name of [TOKEN, RENOVATE_TOKEN]) await openToEveryJob(name)
+
+  const before = await automationTokenIds()
+  assertPrinted(runTask('task devsecops:init:configure'), [
+    "these jobs do not name the 'release' environment yet: plan, release",
+    "these jobs do not name the 'renovate' environment yet: feedback"
+  ])
+  await assertVariableEnvironments({ [TOKEN]: '*', [RENOVATE_TOKEN]: '*' })
+  for (const name of [TOKEN, RENOVATE_TOKEN]) await assertVariableIsToken(name, before[name])
+  await variablesFrame('variables-earlier-toolbox')
+})
+
+storyboardStep(When, 'the toolbox update reaches the main branch, the same command keeps each token for the jobs that use it', async () => {
+  await loosenMainBranch()
+  git('git revert --no-commit HEAD')
+  pushToMain('chore: update the toolbox')
+  await assertJobEnvironments({ plan: 'release', release: 'release', feedback: 'renovate' })
+
+  const before = await automationTokenIds()
+  assertPrinted(runTask('task devsecops:init:configure'), [
+    `CI/CD variable '${TOKEN}' is now kept for the 'release' environment`,
+    `CI/CD variable '${RENOVATE_TOKEN}' is now kept for the 'renovate' environment`
+  ])
+  await assertVariableEnvironments({ [TOKEN]: 'release', [RENOVATE_TOKEN]: 'renovate' })
+  for (const name of [TOKEN, RENOVATE_TOKEN]) await assertVariableIsToken(name, before[name])
+  await variablesFrame('variables-each-for-its-jobs')
 })

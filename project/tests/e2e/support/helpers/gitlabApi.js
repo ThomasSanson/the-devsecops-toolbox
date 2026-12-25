@@ -197,10 +197,10 @@ async function updateProjectVariable (projectName, variableName, payload, header
 // Ask the embedded GitLab to statically validate the .gitlab-ci.yml that was
 // pushed to `ref` — the way it would before running it. Project-scoped so the
 // `local:` includes and the `spec:inputs` header resolve against the real tree;
-// returns { valid, errors, warnings, merged_yaml }.
+// returns { valid, errors, warnings, merged_yaml, jobs }.
 async function lintProjectCi (projectName, headers, ref = 'main') {
   return freshGet(
-    `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/ci/lint?content_ref=${encodeURIComponent(ref)}&dry_run=false`,
+    `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/ci/lint?content_ref=${encodeURIComponent(ref)}&dry_run=false&include_jobs=true`,
     headers
   )
 }

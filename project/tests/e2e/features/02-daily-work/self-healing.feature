@@ -7,8 +7,8 @@ Feature: the framework repairs its own GitLab setup when something breaks it
   its own answers describe
   So that one command always leaves a working setup in place.
 
-  # ONE story in eight chapters. Chapters 1 to 7 share one project, set up by a
-  # first `task devsecops:init`. Chapter 8 has its own project, generated from
+  # ONE story in nine chapters. Chapters 1 to 7 share one project, set up by a
+  # first `task devsecops:init`. Chapters 8 and 9 have their own, generated from
   # the template so the reload has answers to read. ONE Gherkin sentence = ONE
   # card = ONE pixel baseline, asserted inside the step (tolerance: 0), and every
   # card is a real GitLab page: the access tokens, the CI/CD variables, the
@@ -28,7 +28,7 @@ Feature: the framework repairs its own GitLab setup when something breaks it
   # variable. Chapters 3 to 5 each break one more thing a page check would miss:
   # the variable holds a real token, but not the release token; the release
   # token cannot push; the variable is no longer masked, then no longer
-  # protected. init repairs each one, and in chapter 5 it keeps the token,
+  # protected, then open to every job. init repairs each one, and in chapter 5 it keeps the token,
   # because the token itself was right. Chapter 6: a forced refresh of the
   # release token fails twice, GitLab refusing first to make the new token, then
   # to store it, and the old token keeps working each time until the third try
@@ -38,7 +38,9 @@ Feature: the framework repairs its own GitLab setup when something breaks it
   # replaces both tokens even though they still worked, and leaves the
   # project's own settings and its release version alone. init leaves a
   # working token alone, as chapters 1 and 5 show: that is the difference
-  # between the two commands.
+  # between the two commands. Chapter 9: the same project, on the jobs of an
+  # earlier toolbox. init waits for the update before it keeps each token for
+  # the jobs that use it, so the release never loses its token on the way.
   @self-healing
   Scenario: init heals a revoked, duplicate, wrong or weakened token and an unguarded variable, and reload puts a drifted project back
     # Chapter: A revoked release token is rebuilt
@@ -99,6 +101,12 @@ Feature: the framework repairs its own GitLab setup when something breaks it
     # Note: The access-tokens page after that run looks exactly as it did at the end of the previous chapter: one active release token, and "Inactive project access tokens" still counts 6. The token was right, so init fixed the variable's settings and replaced nothing.
     # Copy: http://gitlab/<lambda-user>/<project>/-/settings/access_tokens
     Then GitLab still lists the same release token, because init replaced nothing
+    # Note: Someone opened the variable to every job. The "Environments" column says "All (default)" for TASK_COMMITIZEN_TOKEN, while TASK_RENOVATE_TOKEN is still kept for "renovate". Only two jobs use the release token: plan and release.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/settings/ci_cd
+    When someone opens that variable to every job of the pipeline
+    # Note: One more `task devsecops:init`. The "Environments" column says "release" again: GitLab now gives the token only to the jobs that name this environment, plan and release. The token itself did not change.
+    # Copy: task devsecops:init
+    When the developer runs init again, only the release jobs can read the variable
     # Chapter: A refresh that fails keeps the release token that works
     # Note: `task glab:commitizen-token TASK_GLAB_COMMITIZEN_TOKEN_FORCE=true` replaces the release token even when it works, as `task devsecops:reload` does. This run is signed in to GitLab with TASK_RENOVATE_TOKEN, the dependency robot's token, and GitLab never lets a project access token make another one.
     # Note: The refresh asks GitLab for the new token before it revokes anything, so the refusal changes nothing. The release token is still under "Active project access tokens", and "Inactive project access tokens" still counts 6. The test checks that the old token still signs in to GitLab.
@@ -153,3 +161,11 @@ Feature: the framework repairs its own GitLab setup when something breaks it
     # Note: .config/commitizen/cz.yaml is not in it either: its version is still 0.2.0, the same as VERSION, so the next release starts from there.
     # Copy: git switch -c reload-framework && git commit -am "chore: put the framework files back" && git push -o merge_request.create -o merge_request.target=main origin reload-framework
     And the developer sends the restored pipeline file back through a merge request
+    # Chapter: A project from an earlier toolbox keeps its tokens until its jobs are ready
+    # Note: The same project, on the jobs of an earlier toolbox: plan, release and feedback name no environment, and both variables say "All (default)".
+    # Note: The developer runs init before merging the toolbox update. It names the jobs that are not ready and leaves both variables open, so the release still gets its token.
+    # Copy: task devsecops:init:configure
+    When the developer runs init while the main branch still has the jobs of an earlier toolbox, every job keeps reading both tokens
+    # Note: The update is on the main branch: the three jobs name their environment. The same command now keeps TASK_COMMITIZEN_TOKEN for "release" and TASK_RENOVATE_TOKEN for "renovate", with the same tokens inside.
+    # Copy: task devsecops:init:configure
+    When the toolbox update reaches the main branch, the same command keeps each token for the jobs that use it
