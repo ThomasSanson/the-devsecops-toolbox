@@ -231,6 +231,7 @@
     "pkgs",
     "pkill",
     "podman",
+    "prefilter",
     "psql",
     "pybabel",
     "pybuilder",
@@ -289,6 +290,7 @@
     "cacheprovider",
     "deselected",
     "figee",
-    "junitxml"
+    "junitxml",
+    "textconv"
   ]
 }
