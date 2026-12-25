@@ -33,6 +33,10 @@
  * on the moved main branch, and the story proves it pushes the version commit
  * and its own tag together, and not the tag the project's publish step kept in
  * the job.
+ * The main branch carries two rules during that relaunch (issue #418): GitLab
+ * protects it by itself after the first push, and when its rule lands at the
+ * same moment as the installation's, both stay and the more open one wins. The
+ * story proves the release pushes its version commit, then closes both.
  *
  * Chapter 5 — the push token is not left behind (issue #184). The release once
  * wrote its push token into the remote URL of the job's clone and never took
@@ -47,12 +51,6 @@
  * name. A scheduled pipeline and one started by hand run on the version commit
  * of 0.2.0, and the story proves neither runs the project's release step. A
  * merge request pipeline still runs it, as a dry run.
- *
- * Chapter 7 — a second rule on the main branch is closed too (issue #418).
- * GitLab protects the main branch by itself after the first push. When its rule
- * lands at the same moment as the installation's, the main branch carries both,
- * and the one that lets Maintainers push wins. The story gives the main branch
- * two such rules, and proves the next release job closes both.
  *
  * Both crashes are deterministic, not timing races. Chapter 1 points the
  * release's git server host at a name that does not resolve, so the push fails
@@ -898,6 +896,9 @@ storyboardStep(Then, 'the project still has no tag after the rejected push', asy
 
 storyboardStep(When, 'the release is relaunched on the updated main branch and pushes its version commit and its tag together', async () => {
   const rootHeaders = await getRootHeaders()
+  // The door has two rules this time (issue #418): the card after the tag
+  // proves the release closed both.
+  await addSecondRuleToMain(PROJECT_NAME, rootHeaders)
   relaunch = await runRelease(rootHeaders, 'once relaunched on the updated main branch', { status: 'success' })
   const { jobId, trace } = relaunch
   // Twins: the publish step kept its local tag again, and the push carried the
@@ -936,6 +937,14 @@ storyboardStep(Then, 'the project has exactly one tag, 0.2.0, on the version com
     waitText: '0.2.0',
     height: 640
   })
+})
+
+storyboardStep(Then, 'the main branch, which had a second protection rule that let Maintainers push, is locked by both rules', async () => {
+  // Twin: both rules are still there, and neither lets anyone push.
+  const levels = await mainPushLevels(PROJECT_NAME, await getRootHeaders())
+  if (levels.join() !== '0,0') throw new Error(`Expected two rules on main that let no one push, got push levels: ${JSON.stringify(levels)}`)
+
+  await protectedBranchesFrame('second-rule-closed')
 })
 
 // ============================================
@@ -1021,19 +1030,4 @@ storyboardStep(Then, "a merge request pipeline still runs the project's release 
   if (names.join(',') !== '0.2.0') throw new Error(`Expected the tag 0.2.0 alone after the merge request's release, got: ${names.join(', ')}`)
 
   await releaseJobCard('merge-request-dry-run', jobId, { fold: ['Saving cache'] })
-})
-
-// ============================================
-// Chapter 7 — a second rule on the main branch is closed too
-// ============================================
-
-storyboardStep(Then, 'the next release job closes a second protection rule that let Maintainers push to the main branch', async () => {
-  const rootHeaders = await getRootHeaders()
-  await addSecondRuleToMain(PROJECT_NAME, rootHeaders)
-  await releaseWithNothingNew(startPipelineByHand, 'web')
-  // Twin: both rules are still there, and neither lets anyone push.
-  const levels = await mainPushLevels(PROJECT_NAME, rootHeaders)
-  if (levels.join() !== '0,0') throw new Error(`Expected two rules on main that let no one push, got push levels: ${JSON.stringify(levels)}`)
-
-  await protectedBranchesFrame('second-rule-closed')
 })

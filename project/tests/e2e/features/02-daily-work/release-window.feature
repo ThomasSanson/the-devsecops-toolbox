@@ -34,7 +34,8 @@ Feature: A release that fails leaves nothing broken behind
   # merge request pipeline still runs that step, as a dry run.
   #
   # GitLab can leave two protection rules on the main branch, and the more open
-  # one wins. The seventh chapter proves the release job closes both.
+  # one wins. The fourth chapter releases on such a branch and proves the release
+  # closes both.
   #
   # ONE sentence = ONE card = ONE pixel baseline (tolerance: 0); every card is a
   # real GitLab page, twinned with a REST/log check of the same fact.
@@ -73,6 +74,10 @@ Feature: A release that fails leaves nothing broken behind
     # Note: The tags page now lists one tag, 0.2.0, on "build: bump version 0.1.0 → 0.2.0", the version commit at the tip of the main branch. image-0.2.0, the tag the publish step kept in the job, never reached GitLab.
     # Copy: http://gitlab/<lambda-user>/<project>/-/tags
     Then the project has exactly one tag, 0.2.0, on the version commit at the tip of the main branch
+    # Note: GitLab protects the main branch by itself, a moment after the first push. When its rule lands at the same moment as the one the installation creates, the main branch carries both, and the more open one wins: Maintainers can push. The test gave the main branch two such rules, "No one" and "Maintainers", before the relaunch above.
+    # Note: The same "Protected branches" table as after the crash. The main branch is there twice, and "Allowed to push and merge" reads "No one" both times: the release pushed its version commit, then closed both rules, without deleting one.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/settings/repository
+    And the main branch, which had a second protection rule that let Maintainers push, is locked by both rules
     # Chapter: The push token is not left behind
     # Note: The same release job page, read from "$ git remote get-url origin", a line this test project adds to its release job right after task release. It prints the address the job's copy of the project uses to reach GitLab.
     # Note: The address is the one GitLab's runner cloned the project with: "gitlab-ci-token", the job's own token, which GitLab hides as [MASKED] and which stops working when the job ends. The release's push token is not in it, so it does not stay behind in the project's git settings once the release is done.
@@ -90,8 +95,3 @@ Feature: A release that fails leaves nothing broken behind
     # Note: "Starting project release phase" is there, and the test project's step answers "Building the image without publishing it: a dry run, off the main branch.". The push is skipped, "Skip: no remote push performed", so a project proves here that its package still builds, before anything is released.
     # Copy: http://gitlab/<lambda-user>/<project>/-/jobs/<id>
     Then a merge request pipeline still runs the project's release step, as a dry run that publishes nothing
-    # Chapter: A second rule on the main branch is closed too
-    # Note: GitLab protects the main branch by itself, a moment after the first push. When its rule lands at the same moment as the one the installation creates, the main branch carries both, and the more open one wins: Maintainers can push. The test gives the main branch two such rules, "No one" and "Maintainers", then starts one more pipeline by hand.
-    # Note: The same "Protected branches" table as after the crash, once the release job is done. The main branch is there twice, and "Allowed to push and merge" reads "No one" both times: the release job closed the second rule too, without deleting it.
-    # Copy: http://gitlab/<lambda-user>/<project>/-/settings/repository
-    And the next release job closes a second protection rule that let Maintainers push to the main branch
