@@ -98,16 +98,40 @@ verify_protected_branch_state() {
   return $errors
 }
 
+# How many rules the project has on the branch. The address of one rule,
+# /protected_branches/<name>, only ever shows the first.
+count_branch_rules() {
+  glab api "projects/${PROJECT_PATH_ENCODED}/protected_branches?per_page=100" 2>/dev/null |
+    jq --arg name "$BRANCH" '[.[] | select(.name == $name and (.inherited | not))] | length'
+}
+
 protect_branch_once() {
   # Reset-then-protect inside the retry so a half-applied previous attempt is
   # purged before re-creating. stderr is kept in RESPONSE: under pipefail a
   # transient GitLab 5xx used to abort the script silently (the API error
   # went to /dev/null), which is exactly how this step died under CI load.
-  glab api --method DELETE "projects/${PROJECT_PATH_ENCODED}/protected_branches/${BRANCH}" >/dev/null 2>&1 || true
+  # One DELETE removes one rule: go on until none answers.
+  local rules
+  FAILURE="transient GitLab error"
+  for _ in 1 2 3 4 5; do
+    glab api --method DELETE "projects/${PROJECT_PATH_ENCODED}/protected_branches/${BRANCH}" >/dev/null 2>&1 || break
+  done
   RESPONSE=$(glab api --method POST \
     "projects/${PROJECT_PATH_ENCODED}/protected_branches?name=${BRANCH}&merge_access_level=40&push_access_level=0" \
     2>&1 | strip_glab_noise) || return 1
-  echo "$RESPONSE" | jq -e '.name' >/dev/null 2>&1
+  echo "$RESPONSE" | jq -e '.name' >/dev/null 2>&1 || return 1
+
+  # GitLab protects the default branch by itself, a moment after the first
+  # push. It checks that no rule exists, then creates its own: when ours lands
+  # in between, the branch carries two rules and the more open one wins, so
+  # Maintainers can push. Let a creation under way finish, then count.
+  sleep 2
+  rules=$(count_branch_rules) || return 1
+  if [ "$rules" != 1 ]; then
+    FAILURE="${rules} protection rules on ${BRANCH}"
+    RESPONSE="$FAILURE"
+    return 1
+  fi
 }
 
 echo "🔒 Protected Branch Configuration"
@@ -124,7 +148,7 @@ until protect_branch_once; do
     echo "   ❌ Failed to protect branch after ${attempts} attempts: ${RESPONSE:-no response}"
     exit 1
   fi
-  echo "   ⚠️  Protect attempt ${attempts} failed (transient GitLab error), retrying in 5s..."
+  echo "   ⚠️  Protect attempt ${attempts} failed (${FAILURE}), retrying in 5s..."
   sleep 5
 done
 

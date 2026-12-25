@@ -722,6 +722,7 @@ tasks:
         1. Check permissions (Maintainer required)
         2. Delete existing protection (purge stale rules)
         3. Re-create protection with strict rules
+        4. Start again when the branch does not carry exactly one rule
     vars:
       TASK_GLAB_PROTECTED_BRANCH: '{{.TASK_GLAB_PROTECTED_BRANCH | default "main"}}'
     preconditions:
@@ -882,9 +883,9 @@ tasks:
 
       🔄 Execution:
         1. Skip if not in release push context
-        2. Read the protected branch rule; leave it untouched when already strict
-        3. Otherwise set push=No one on the same rule (GraphQL branchRuleUpdate,
-          GitLab 17.0+), or create the rule when it is missing. Never deleted.
+        2. Read every rule of the branch; leave a strict one untouched
+        3. Set push=No one on each other rule, in place (GraphQL branchRuleUpdate,
+          GitLab 17.0+), or create the rule when none exists. Never deleted.
     preconditions:
       - sh: command -v jq >/dev/null 2>&1
         msg: "❌ jq is not installed."
