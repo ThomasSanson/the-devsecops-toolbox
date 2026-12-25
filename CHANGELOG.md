@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.4.4 (2026-12-25)
+
+### Fix
+
+- **deps**: update dependency diff to v10
+
 ## 26.4.3 (2026-12-24)
 
 ### Fix
