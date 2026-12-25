@@ -53,6 +53,10 @@
 
 set -euo pipefail
 
+# Every search below reads its text from a here-string, never from a pipe:
+# `grep -q` leaves at the first match, and under pipefail the writer it cuts off
+# (exit 141) would turn "found" into "not found" on a busy machine.
+
 PROJECT_ROOT="${PROJECT_ROOT:-$(pwd)}"
 
 RED='\033[0;31m'
@@ -86,9 +90,9 @@ for tf in "${release_taskfiles[@]}"; do
     fail "$rel: no restore_branch_protection trap found"
     continue
   fi
-  if ! echo "$trap_line" | grep -Eq '\bEXIT\b'; then
+  if ! grep -Eq '\bEXIT\b' <<<"$trap_line"; then
     fail "$rel: restore_branch_protection trap must fire on EXIT (got: $trimmed)"
-  elif echo "$trap_line" | grep -Eq '\b(INT|TERM|HUP|SIGINT|SIGTERM|SIGHUP|KILL)\b|EXIT[[:space:]]+[0-9]'; then
+  elif grep -Eq '\b(INT|TERM|HUP|SIGINT|SIGTERM|SIGHUP|KILL)\b|EXIT[[:space:]]+[0-9]' <<<"$trap_line"; then
     # go-task's mvdan/sh rejects "trap ... INT" ("invalid signal specification")
     # → release exits 2 on every run. EXIT alone works and covers kills.
     fail "$rel: trap names signals go-task's shell rejects and that break the release; use 'trap restore_branch_protection EXIT' only (got: $trimmed)"
@@ -138,7 +142,7 @@ for tf in "${release_taskfiles[@]}"; do
     pass "$rel: the push comes after the image is published (nothing pushed for an image that does not exist)"
   fi
   push_release_body="$(awk '/^  push-release:/ {found = 1; next} /^  [a-zA-Z]/ {if (found) exit} found' "$tf")"
-  if echo "$push_release_body" | grep -qE '^\s*git push'; then
+  if grep -qE '^\s*git push' <<<"$push_release_body"; then
     fail "$rel: push-release: pushes to the remote; the push belongs in the push: task, after the image is published"
   else
     pass "$rel: push-release: pushes nothing to the remote"
@@ -148,7 +152,7 @@ done
 # 5. Changed in place, never deleted. A DELETE is any curl or glab call whose
 #    method is DELETE; the script builds its method from a variable, so its own
 #    calls never spell one out.
-deletes_rule() { printf '%s\n' "$1" | grep -qiE -- '(--request|-X|--method)[ =]+"?DELETE'; }
+deletes_rule() { grep -qiE -- '(--request|-X|--method)[ =]+"?DELETE' <<<"$1"; }
 glab_taskfile="$PROJECT_ROOT/.config/glab/Taskfile.yml"
 protection_script="$PROJECT_ROOT/.config/glab/release-protection.sh"
 for tf in "${release_taskfiles[@]}"; do
@@ -157,7 +161,7 @@ for tf in "${release_taskfiles[@]}"; do
   push_body="$(awk '/^  push:/ {found = 1; next} /^  [a-zA-Z]/ {if (found) exit} found' "$tf")"
   if deletes_rule "$push_body"; then
     fail "$rel: push: deletes the protection rule; open it in place with release-protection.sh open (issue #295)"
-  elif ! echo "$push_body" | grep -qF 'release-protection.sh" open'; then
+  elif ! grep -qF 'release-protection.sh" open' <<<"$push_body"; then
     fail "$rel: push: must open the default branch with release-protection.sh open"
   else
     pass "$rel: push: opens the default branch on its existing rule, never deleting it"
@@ -169,7 +173,7 @@ if [ -z "$lock_body" ]; then
   fail ".config/glab/Taskfile.yml: release:lock-default-branch: not found"
 elif deletes_rule "$lock_body"; then
   fail ".config/glab/Taskfile.yml: release:lock-default-branch: deletes the protection rule; lock it in place with release-protection.sh lock (issue #295)"
-elif ! echo "$lock_body" | grep -qF 'release-protection.sh" lock'; then
+elif ! grep -qF 'release-protection.sh" lock' <<<"$lock_body"; then
   fail ".config/glab/Taskfile.yml: release:lock-default-branch: must lock the default branch with release-protection.sh lock"
 else
   pass ".config/glab/Taskfile.yml: release:lock-default-branch: locks the default branch on its existing rule, never deleting it"
