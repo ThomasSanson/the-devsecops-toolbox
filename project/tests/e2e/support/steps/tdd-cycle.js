@@ -335,7 +335,7 @@ storyboardStep(Then, 'the guard refuses reference images rewritten on every run,
   // Handing the flag over only when the developer sets it is how the toolbox
   // works, so that line goes through.
   fs.writeFileSync(conf, honest)
-  fs.writeFileSync(compose, services.replace(/^(\s*)- FORCE_COLOR=1$/m, '$&\n$1- TASK_E2E_UPDATE_BASELINES=${TASK_E2E_UPDATE_BASELINES:-}'))
+  fs.writeFileSync(compose, services.replace(/^(\s*)- FORCE_COLOR=1$/m, `$&\n$1- TASK_E2E_UPDATE_BASELINES=\${TASK_E2E_UPDATE_BASELINES:-}`))
   const forwarded = tddRun(GUARD)
   assert.equal(forwarded.code, 0, `A flag that is only handed over must go through:\n${forwarded.output}`)
   fs.writeFileSync(compose, services)
