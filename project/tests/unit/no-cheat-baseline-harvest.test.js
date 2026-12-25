@@ -34,7 +34,11 @@ const REFUSED = {
   'project/tests/b/codecept.conf.js': '      threshold: 1,',
   'project/tests/f/codecept.conf.js': '      "threshold": 0.9,',
   'project/compose.default.yml': `      - ${FLAG}=\${${FLAG}:-1}`,
-  'project/compose.map.yml': `      ${FLAG}: "\${${FLAG}:-1}"`
+  'project/compose.map.yml': `      ${FLAG}: "\${${FLAG}:-1}"`,
+  'project/app/.env.dev': `${FLAG}=1 # temporary`,
+  'project/app/ci.env': `${FLAG}=1`,
+  'project/app/Dockerfile': `ENV ${FLAG}=1`,
+  'project/tests/g/codecept.conf.js': '    VisualHelper: { threshold: 0.3 },'
 }
 const ALLOWED = {
   'docker-compose.yml': `      - ${FLAG}=\${${FLAG}:-}`,
@@ -44,7 +48,10 @@ const ALLOWED = {
   'project/tests/c/codecept.conf.js': '      threshold: 0.1,',
   'project/tests/d/codecept.conf.js': '      threshold: 0.05,',
   'project/tests/e/codecept.conf.js': '      threshold: 0.100,',
-  'project/tests/unit/alert.test.js': '  threshold: 80,'
+  'project/tests/unit/alert.test.js': '  threshold: 80,',
+  'project/app/Dockerfile.dev': `ENV ${FLAG}=0`,
+  'project/tests/h/codecept.conf.js': '    VisualHelper: { threshold: 0.1 },',
+  'project/tests/i/codecept.conf.js': '    // { threshold: 0.3 } would hide a change'
 }
 
 test('@no-cheat-baseline-harvest refuses a forced baseline update and a raised threshold, and only those', () => {
