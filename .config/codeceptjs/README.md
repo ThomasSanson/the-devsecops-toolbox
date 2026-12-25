@@ -6,7 +6,8 @@ The engine ships as the npm package [`@digital-commons-official/codeceptjs-story
 
 ## What it does
 
-ONE Gherkin sentence = ONE card = ONE pixel baseline, asserted inside its step at `tolerance: 0` — a visual regression fails on the exact sentence whose image drifted.
+ONE Gherkin sentence = ONE card = ONE pixel baseline, asserted inside its step at `tolerance: 0`.
+A picture that differs from its baseline, or has none yet, does not stop the story: the scenario runs to its last sentence, then fails and names every such picture. A failed assertion still stops it at once.
 The plugin opens a card automatically for every sentence (it listens to `bddStep.before`), so the step only drives the app and captures the proof.
 When the scenario ends it writes the whole story as one Markdown page: GitLab shows every caption, note and command as text you can read, search and copy, next to the frames, which are the reviewed lossless WebP baselines.
 With `format: 'svg'` the engine draws one SVG board instead: cards sit two per row, 708 px each.
