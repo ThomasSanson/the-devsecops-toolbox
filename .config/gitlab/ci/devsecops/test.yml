@@ -20,9 +20,10 @@ test:
   parallel: 14
   # Per-shard ceiling: setup (~6m cold) + the heaviest shard (~22m: the
   # install story alone, which waits on the generated project's own
-  # pipelines; the shards of several files hold ~5m). retry:1 bounds the
-  # worst case.
-  timeout: 45m
+  # pipelines; the shards of several files hold ~5m). On one of our own
+  # servers when it is full, the longest shard can take ~64m (estimate).
+  # retry:1 bounds the worst case.
+  timeout: 75m
   variables:
     # 2 workers per shard: enough to overlap a shard's scenarios while
     # leaving GitLab CE and Chromium their share of the runner.
