@@ -104,6 +104,7 @@ Feature: a freshly generated project passes its own quality gate
   # nothing (issue #149). MegaLinter also passes Trivy the folders of its own
   # EXCLUDED_DIRECTORIES setting, so the terminal runs the trivy binary of the
   # project's MegaLinter image with the settings file alone.
+  # cspell:ignore misconfig
   @trivy-skip-dirs
   Scenario: Trivy skips the folders its settings list and still reports the project's own dependencies
     # Note: A project generated from the toolbox holds the same lockfile twice. package-lock.json, at the root, lists the project's own dependencies. vendor/acme/widget/package-lock.json stands for a library a package manager installed under vendor/. Both pin lodash 4.17.20, a version with a known vulnerability.

@@ -571,6 +571,7 @@ storyboardStep(Then, "Trivy's settings file lists the folders to skip and still 
 // The project's Dockerfile has the same three faults, so an entry that is not
 // tied to its file hides them here (issue #419). --skip-check-update keeps
 // Trivy on the checks its binary ships, the same on every run.
+// cspell:ignore misconfig
 const TRIVY_DOCKERFILE = 'project/web/Dockerfile'
 const TRIVY_MISCONFIG_SCAN = `trivy fs --quiet --scanners misconfig --skip-check-update --config ${TRIVY_CONFIG} --format json --output ${TRIVY_REPORT} .`
 const TRIVY_MISCONFIG_LIST = `jq -r '.Results[] | .Target as $file | .Misconfigurations[]? | "\\($file) \\(.ID) \\(.Title)"' ${TRIVY_REPORT}`
