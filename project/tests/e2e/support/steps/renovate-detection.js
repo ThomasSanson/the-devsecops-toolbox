@@ -101,6 +101,25 @@ PROJECT_RULES.content = `${JSON.stringify({
 const DOWNSTREAM_RERUN_ENV = {
   RENOVATE_CONFIG: JSON.stringify({ ...JSON.parse(DOWNSTREAM_RUN_ENV.RENOVATE_CONFIG), prHourlyLimit: 0 })
 }
+// The developer's PHP part: "php": "^8.0" and ramsey/uuid 3.9.7, with the
+// composer.lock Composer wrote for them. ramsey/uuid 4.7.6 brings brick/math
+// and ramsey/collection, whose newest releases it accepts refuse PHP 8.0: on
+// the machine's newer PHP, Composer would lock those. Both release lines are
+// closed, so the versions are fixtures too.
+const PHP_PART = {
+  fixture: 'project/tests/e2e/fixtures/renovate-php',
+  manifest: 'project/php/composer.json',
+  lock: 'project/php/composer.lock',
+  title: 'fix(deps): update dependency ramsey/uuid to v4',
+  php: '8.0',
+  locked: { 'ramsey/uuid': '4.7.6', 'brick/math': '0.11.0', 'ramsey/collection': '1.3.0' }
+}
+const PHP_RUN_ENV = {
+  RENOVATE_CONFIG: JSON.stringify({
+    ...JSON.parse(DOWNSTREAM_RERUN_ENV.RENOVATE_CONFIG),
+    packageRules: [{ matchPackageNames: ['ramsey/uuid'], allowedVersions: '/^4\\.7\\.6$/' }]
+  })
+}
 const TOOLBOX_UPDATE_FILES = [ANSWERS, ...Object.keys(RELEASES['1.0.1'])].sort()
 
 // The commit on the toolbox's main branch after both releases: five
@@ -564,7 +583,52 @@ storyboardStep(Then, 'the project dependencies merge request moves toml and nose
 })
 
 // ---------------------------------------------------------------------------
-// Chapter 3: the toolbox groups its own small updates, and keeps the tools
+// Chapter 3: a PHP update brings its composer.lock
+// ---------------------------------------------------------------------------
+
+storyboardStep(When, 'the developer adds a PHP part and Renovate runs, the ramsey/uuid update moves composer.json and composer.lock together', async () => {
+  const { projectName, token, headers } = story.project
+  fs.mkdirSync(path.dirname(path.join(story.projectDir, PHP_PART.manifest)), { recursive: true })
+  for (const file of [PHP_PART.manifest, PHP_PART.lock]) {
+    fs.copyFileSync(path.join(REPO, PHP_PART.fixture, path.basename(file)), path.join(story.projectDir, file))
+  }
+  git(story.projectDir, 'add', 'project/php')
+  git(story.projectDir, 'commit', '--quiet', '--no-verify', '-m', 'feat: add a PHP part')
+  story.project.push()
+
+  await runRenovate(story.projectDir, projectName, token, PHP_RUN_ENV)
+  const mrs = await openMergeRequests(projectName, headers)
+  story.phpMr = mrs.find(mr => mr.title === PHP_PART.title)
+  if (!story.phpMr) throw new Error(`Renovate must open "${PHP_PART.title}", it opened: ${mrs.map(mr => mr.title).join(', ')}`)
+  // Twin: the lock file moves in the same merge request as the manifest.
+  const changes = await mergeRequestChanges(projectName, story.phpMr.iid, headers)
+  assertSameList(`Files "${PHP_PART.title}" changes`, changes.map(change => change.new_path), [PHP_PART.manifest, PHP_PART.lock])
+  await changesFrame('downstream-php-update', projectName, story.phpMr.iid, 'composer.lock', { height: 640 })
+})
+
+storyboardStep(Then, 'composer.lock holds packages that run on PHP 8.0, the oldest version the project accepts', async () => {
+  const { projectName, headers } = story.project
+  const text = await getRepositoryFile(projectName, PHP_PART.lock, story.phpMr.source_branch, headers)
+  // Twins: each package at the newest release PHP 8.0 can run, and the lock
+  // records the PHP it was made for.
+  const lock = JSON.parse(text)
+  for (const [name, version] of Object.entries(PHP_PART.locked)) {
+    const found = (lock.packages.find(pkg => pkg.name === name) || {}).version
+    if (found !== version) throw new Error(`${PHP_PART.lock} must hold ${name} ${version}, it holds ${found}`)
+  }
+  const recorded = (lock['platform-overrides'] || {}).php
+  if (recorded !== PHP_PART.php) throw new Error(`${PHP_PART.lock} must be made for PHP ${PHP_PART.php}, it says ${recorded}`)
+
+  const lines = text.split('\n')
+  const first = lines.findIndex(line => line.includes('"name": "brick/math"')) + 1
+  const last = lines.findIndex((line, i) => i >= first && line.includes('"php":')) + 1
+  await gitlabFrame(I, 'downstream-php-lock', gitlabUrl.file(projectName, story.phpMr.source_branch, PHP_PART.lock, [first, last]), {
+    waitText: 'brick/math', height: 760, scrollTo: 'keep', hide: ['.file-header-content small']
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Chapter 4: the toolbox groups its own small updates, and keeps the tools
 // its tests see apart
 // ---------------------------------------------------------------------------
 

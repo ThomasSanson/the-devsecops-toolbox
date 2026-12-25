@@ -1,0 +1,9 @@
+{
+    "name": "example/shop",
+    "description": "PHP part of the test project",
+    "license": "EUPL-1.2",
+    "require": {
+        "php": "^8.0",
+        "ramsey/uuid": "3.9.7"
+    }
+}

@@ -46,6 +46,17 @@ Feature: Dependency updates flow through the framework, not around it
     # Note: The oauth2client line does not move here. Its own merge request takes it to 4.1.3.
     # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/<iid>/diffs
     Then the project dependencies merge request moves toml and nose together, and leaves oauth2client to its own merge request
+    # Chapter: A PHP update brings its composer.lock
+    # Note: Off camera, the developer adds project/php: composer.json accepts PHP 8.0 and newer ("php": "^8.0") and pins ramsey/uuid 3.9.7, and composer.lock lists the exact packages to install. Then Renovate runs again. For the test, a setting holds ramsey/uuid to release 4.7.6, so the picture never moves.
+    # Note: The Changes tab of the merge request "update dependency ramsey/uuid to v4". The Files panel lists composer.json and composer.lock. When composer.json moves alone, the next build stops, because Composer refuses a lock file that does not match it.
+    # Note: Composer writes composer.lock, and the machine that runs Renovate has neither PHP nor Composer. task renovate installs both first, only in a project that has a composer.lock.
+    # Copy: task renovate TASK_RENOVATE_PLATFORM=gitlab
+    When the developer adds a PHP part and Renovate runs, the ramsey/uuid update moves composer.json and composer.lock together
+    # Note: The new composer.lock on GitLab, at the lines of brick/math, a package ramsey/uuid 4.7.6 needs. Its version is 0.11.0, and its last highlighted line says "php": "^8.0".
+    # Note: Composer picks packages for the PHP it runs on, and the machine's PHP is newer than 8.0. Left alone, it takes brick/math 0.12.3, which needs PHP 8.1, and the application no longer installs on PHP 8.0. The toolbox tells Composer the oldest PHP that composer.json and the current composer.lock both accept.
+    # Note: A project that runs on a newer PHP says so with config.platform.php in composer.json, and the toolbox leaves that choice alone.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/blob/renovate/ramsey-uuid-4.x/project/php/composer.lock
+    Then composer.lock holds packages that run on PHP 8.0, the oldest version the project accepts
     # Chapter: The toolbox groups its own small updates, and keeps the tools its tests see apart
     # Note: Off camera, the toolbox's main branch gets one more commit after both releases. It pins five dependencies back to old versions: copier and ansible-core from Python, playwright from npm, the Playwright test image from the Microsoft registry, and MegaLinter, whose number is a Docker tag.
     # Note: Renovate runs on the toolbox itself. For the test, a setting limits it to these five and holds each one to a single newer release, so the picture never moves. GitLab lists three merge requests. copier, ansible-core and MegaLinter share one, "update toolbox dependencies": Renovate runs once a night and the main branch takes one merge at a time, so five merge requests would take five nights.
