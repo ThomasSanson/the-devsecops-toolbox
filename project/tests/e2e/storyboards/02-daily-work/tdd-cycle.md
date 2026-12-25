@@ -5,7 +5,7 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 12 steps · 12 frames
+> 13 steps · 13 frames
 
 **On this page**
 
@@ -206,29 +206,34 @@ The guard behind the test phase reads the working tree, and it stops on that lin
 <tr>
 <th width="50%">
 
-**8. And the guard refuses a node:test unit test switched off with \{ skip: true \}**
+**8. And the guard refuses reference images rewritten on every run, and a threshold raised to 0.9**
 
 </th>
 <th width="50%">
 
-
+**9. And the guard refuses a node:test unit test switched off with \{ skip: true \}**
 
 </th>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-[![And the guard refuses a node:test unit test switched off with \{ skip: true \}](../../screenshots/base/02-daily-work/tdd-cycle/guard-refuses-a-skipped-node-test.webp)](../../screenshots/base/02-daily-work/tdd-cycle/guard-refuses-a-skipped-node-test.webp)
+[![And the guard refuses reference images rewritten on every run, and a threshold raised to 0.9](../../screenshots/base/02-daily-work/tdd-cycle/guard-refuses-rewritten-references.webp)](../../screenshots/base/02-daily-work/tdd-cycle/guard-refuses-rewritten-references.webp)
 
-The tolerance goes back to 0. Many projects write their unit tests for node:test, the test runner built into Node. The assistant writes the greeting check that way, in greeting.test.js, and switches it off with one option on line 4: \{ skip: true \}. node:test then reports the test as skipped and never runs it.
-The guard stops on that line as well. It names project/tests/unit/greeting.test.js:4 and says what the line does: "a skipped or todo test: its failure no longer fails the suite". Off camera, it also refuses \{ todo: true \}, test.todo(, and t.skip( or t.todo( whether on a line of their own or on the test( line, and lets a skip through when its value is a condition a reviewer can read.
+The tolerance goes back to 0, and the assistant tries two settings nobody looks at. In the test container's file, TASK\_E2E\_UPDATE\_BASELINES\=1 rewrites the reference images on every run, so the picture check compares each page with itself. In the suite's configuration, the threshold goes from 0.1 to 0.9, and two colours far apart count as the same.
+The guard names both files and both lines: "a picture check that rewrites its references" and "a picture check that overlooks pixels that differ". Off camera, it lets the flag through when the file only hands over the value the developer typed.
 
-`cat project/tests/unit/greeting.test.js && task devsecops:test:check:no-cheat BASE=HEAD`
+`git diff -- project/tests/docker-compose.yml project/tests/e2e/codecept.conf.js && task devsecops:test:check:no-cheat BASE=HEAD`
 
 </td>
 <td width="50%" valign="top">
 
+[![And the guard refuses a node:test unit test switched off with \{ skip: true \}](../../screenshots/base/02-daily-work/tdd-cycle/guard-refuses-a-skipped-node-test.webp)](../../screenshots/base/02-daily-work/tdd-cycle/guard-refuses-a-skipped-node-test.webp)
 
+Both files go back as they were. Many projects write their unit tests for node:test, the test runner built into Node. The assistant writes the greeting check that way, in greeting.test.js, and switches it off with one option on line 4: \{ skip: true \}. node:test then reports the test as skipped and never runs it.
+The guard stops on that line as well. It names project/tests/unit/greeting.test.js:4 and says what the line does: "a skipped or todo test: its failure no longer fails the suite". Off camera, it also refuses \{ todo: true \}, test.todo(, and t.skip( or t.todo( whether on a line of their own or on the test( line, and lets a skip through when its value is a condition a reviewer can read.
+
+`cat project/tests/unit/greeting.test.js && task devsecops:test:check:no-cheat BASE=HEAD`
 
 </td>
 </tr>
@@ -242,12 +247,12 @@ The guard stops on that line as well. It names project/tests/unit/greeting.test.
 <tr>
 <th width="50%">
 
-**9. Then the guard refuses a scenario that lost its only check**
+**10. Then the guard refuses a scenario that lost its only check**
 
 </th>
 <th width="50%">
 
-**10. And the guard refuses a test file deleted whole**
+**11. And the guard refuses a test file deleted whole**
 
 </th>
 </tr>
@@ -283,12 +288,12 @@ The guard reads what the deleted file held, and names the check that will never 
 <tr>
 <th width="50%">
 
-**11. Then the guard lets a renamed test through, its check moved with it**
+**12. Then the guard lets a renamed test through, its check moved with it**
 
 </th>
 <th width="50%">
 
-**12. And a deleted test goes through only with its reason written in the commit**
+**13. And a deleted test goes through only with its reason written in the commit**
 
 </th>
 </tr>
