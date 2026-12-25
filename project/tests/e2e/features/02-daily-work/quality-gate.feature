@@ -117,6 +117,10 @@ Feature: a freshly generated project passes its own quality gate
     # Note: Its ignorefile line still points Trivy to trivyignore.yml, the file of findings the project accepts.
     # Copy: cat .config/trivy/config.yml
     Then Trivy's settings file lists the folders to skip and still points to the file of accepted findings
+    # Note: The developer adds a Dockerfile with three faults: the latest tag, no USER line, so it runs as root, and no HEALTHCHECK. The toolbox accepts these faults in two Dockerfiles of its own, .config/kaniko/Dockerfile and .config/codeceptjs/Dockerfile.
+    # Note: Trivy reports the three faults of project/web/Dockerfile and nothing else: what trivyignore.yml accepts counts for the files it names.
+    # Copy: trivy fs --quiet --scanners misconfig --skip-check-update --config .config/trivy/config.yml --format json --output /tmp/trivy.json . && jq -r '.Results[] | .Target as $file | .Misconfigurations[]? | "\($file) \(.ID) \(.Title)"' /tmp/trivy.json
+    And Trivy reports the project's own Dockerfile for the faults the toolbox accepts in its own files only
 
   @retired-linters
   Scenario: a framework update removes retired linters and preserves project controls

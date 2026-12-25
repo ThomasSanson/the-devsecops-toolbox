@@ -566,3 +566,23 @@ storyboardStep(Then, "Trivy's settings file lists the folders to skip and still 
   assert.doesNotMatch(ignored, /^scan:/m, 'trivyignore.yml must hold accepted findings only')
   assert.ok(screen.includes('skip-dirs:'), `The card must show the folder list:\n${screen}`)
 })
+
+// The findings trivyignore.yml accepts belong to the toolbox's own Dockerfiles.
+// The project's Dockerfile has the same three faults, so an entry that is not
+// tied to its file hides them here (issue #419). --skip-check-update keeps
+// Trivy on the checks its binary ships, the same on every run.
+const TRIVY_DOCKERFILE = 'project/web/Dockerfile'
+const TRIVY_MISCONFIG_SCAN = `trivy fs --quiet --scanners misconfig --skip-check-update --config ${TRIVY_CONFIG} --format json --output ${TRIVY_REPORT} .`
+const TRIVY_MISCONFIG_LIST = `jq -r '.Results[] | .Target as $file | .Misconfigurations[]? | "\\($file) \\(.ID) \\(.Title)"' ${TRIVY_REPORT}`
+
+storyboardStep(Then, "Trivy reports the project's own Dockerfile for the faults the toolbox accepts in its own files only", async () => {
+  fs.mkdirSync(path.join(state.project, path.dirname(TRIVY_DOCKERFILE)), { recursive: true })
+  fs.writeFileSync(path.join(state.project, TRIVY_DOCKERFILE), 'FROM node:latest\nCOPY . /app\nCMD ["node", "/app/server.js"]\n')
+  execFileSync('sh', ['-c', TRIVY_MISCONFIG_SCAN], { cwd: state.project, env: scannerEnv('trivy'), stdio: 'pipe', timeout: 300000 })
+  const found = (JSON.parse(fs.readFileSync(TRIVY_REPORT, 'utf8')).Results || [])
+    .flatMap(result => (result.Misconfigurations || []).map(finding => `${result.Target} ${finding.ID}`)).sort()
+  assert.deepEqual(found, ['DS-0001', 'DS-0002', 'DS-0026'].map(id => `${TRIVY_DOCKERFILE} ${id}`),
+    "Trivy must report the three faults of the project's Dockerfile, and none in the toolbox's files")
+  const screen = await terminalCard(I, 'trivy-own-dockerfile', `cat ${TRIVY_DOCKERFILE} && ${TRIVY_MISCONFIG_SCAN} && ${TRIVY_MISCONFIG_LIST}`)
+  for (const finding of found) assert.ok(screen.includes(finding), `The card must list ${finding}:\n${screen}`)
+})
