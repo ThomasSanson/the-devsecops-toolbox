@@ -330,6 +330,7 @@ test('@one-rule-on-main the installation replaces two rules left on main by one 
 
     assert.equal(code, 0, `The installation must succeed:\n${out}`)
     assert.deepEqual(everyPushLevel(gitlab), [[0]], `main must carry one rule, push=No one:\n${out}`)
+    assert.doesNotMatch(out, /retrying/, 'Both rules must go in the first try')
   } finally {
     gitlab.close()
   }
