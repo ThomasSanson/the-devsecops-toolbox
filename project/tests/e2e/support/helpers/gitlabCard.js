@@ -1,4 +1,4 @@
-/* global document window NodeFilter MutationObserver */
+/* global document window Event NodeFilter MutationObserver */
 /**
  * GitLab cards — ONE way to put a real GitLab page in a storyboard.
  *
@@ -223,6 +223,21 @@ async function maskGitLabPage (I, { projectNames = [], keepContext = true, textM
   await settlePage(I, { quietMs: 300 })
 }
 
+// GitLab measures the height left for its file lists (the Files panel, the tree
+// of a Changes tab) several times while a page loads. Two measurements can
+// overlap: when the older one comes in last, the list stays cut short, and
+// GitLab only measures again on a scroll or a resize. Send that scroll event.
+// It goes before the mask, which hides the top bar GitLab counts in the height.
+async function remeasureFileLists (I) {
+  await I.executeScript(() => {
+    document.querySelectorAll('.file-tree-browser, .diff-tree-list').forEach(list => {
+      const scroller = list.closest('.js-static-panel-inner, .js-dynamic-panel-inner') || window
+      scroller.dispatchEvent(new Event('scroll'))
+    })
+  })
+  await settlePage(I, { quietMs: 300 })
+}
+
 // GitLab 19 scrolls inside its panels, not only the window: reset them all.
 async function scrollPage (I, target) {
   if (target === 'keep') return
@@ -243,11 +258,12 @@ async function scrollPage (I, target) {
 
 /**
  * Capture one GitLab page as a storyboard frame: 1440 x height, load, wait for
- * `waitText`, `prepare()` (open a tab, unfold a section), settle, mask, scroll
- * (top by default; `scrollTo` = a selector to centre, 'keep', or a function;
- * a URL with a #L anchor keeps GitLab's own scroll), capture, assert, and give
- * the window back at the size it had, even when a step above throws (a
- * terminal tab keeps its own height). `projectNames` defaults to the project the
+ * `waitText`, `prepare()` (open a tab, unfold a section), settle, let GitLab
+ * measure its file lists again, mask, scroll (top by default; `scrollTo` = a
+ * selector to centre, 'keep', or a function; a URL with a #L anchor keeps
+ * GitLab's own scroll), capture, assert, and give the window back at the size
+ * it had, even when a step above throws (a terminal tab keeps its own height).
+ * `projectNames` defaults to the project the
  * URL points at (its path segment), so a per-run name never reaches a baseline;
  * pass the display name too when it differs from the path, or [] to keep it.
  */
@@ -283,6 +299,7 @@ async function captureGitLabPage (I, frameName, url, { waitText, projectNames, k
     await prepare()
     await settlePage(I)
   }
+  await remeasureFileLists(I)
   await maskGitLabPage(I, { projectNames, keepContext, textMasks, hide })
   await scrollPage(I, scrollTo || (url.includes('#') ? 'keep' : null))
   // In the story's own folder, as captureTerminalFrame does.
