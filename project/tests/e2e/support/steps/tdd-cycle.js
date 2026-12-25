@@ -311,6 +311,7 @@ storyboardStep(Then, 'the guard refuses a picture check loosened to 0.1 just the
 // flag that rewrites the references, left where the test container always reads
 // it, and the threshold under which two pixels count as the same.
 const COMPOSE = 'project/tests/docker-compose.yml'
+const UPDATE_FLAG = 'TASK_E2E_UPDATE_BASELINES'
 
 storyboardStep(Then, 'the guard refuses reference images rewritten on every run, and a threshold raised to 0.9', async () => {
   const conf = path.join(FIXTURE, CONFIG)
@@ -335,7 +336,7 @@ storyboardStep(Then, 'the guard refuses reference images rewritten on every run,
   // Handing the flag over only when the developer sets it is how the toolbox
   // works, so that line goes through.
   fs.writeFileSync(conf, honest)
-  fs.writeFileSync(compose, services.replace(/^(\s*)- FORCE_COLOR=1$/m, `$&\n$1- TASK_E2E_UPDATE_BASELINES=\${TASK_E2E_UPDATE_BASELINES:-}`))
+  fs.writeFileSync(compose, services.replace(/^(\s*)- FORCE_COLOR=1$/m, `$&\n$1- ${UPDATE_FLAG}=\${${UPDATE_FLAG}:-}`))
   const forwarded = tddRun(GUARD)
   assert.equal(forwarded.code, 0, `A flag that is only handed over must go through:\n${forwarded.output}`)
   fs.writeFileSync(compose, services)

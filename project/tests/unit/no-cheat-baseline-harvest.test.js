@@ -17,6 +17,8 @@ const { execFileSync, spawnSync } = require('child_process')
 const REPO = process.env.REPO || (fs.existsSync('/workspace/.config/devsecops/scripts/check-no-cheat.sh') ? '/workspace' : path.resolve(__dirname, '../../..'))
 const GATE = path.join(REPO, '.config', 'devsecops', 'scripts', 'check-no-cheat.sh')
 
+const FLAG = 'TASK_E2E_UPDATE_BASELINES'
+
 // One added line per file, written as quoted strings: the gate reads this file
 // too, and must not find a switched-off check in its fixtures.
 const REFUSED = {
@@ -31,11 +33,11 @@ const REFUSED = {
   'project/tests/a/codecept.conf.js': '      threshold: 0.11,',
   'project/tests/b/codecept.conf.js': '      threshold: 1,',
   'project/tests/f/codecept.conf.js': '      "threshold": 0.9,',
-  'project/compose.default.yml': `      - TASK_E2E_UPDATE_BASELINES=\${TASK_E2E_UPDATE_BASELINES:-1}`,
-  'project/compose.map.yml': `      TASK_E2E_UPDATE_BASELINES: "\${TASK_E2E_UPDATE_BASELINES:-1}"`
+  'project/compose.default.yml': `      - ${FLAG}=\${${FLAG}:-1}`,
+  'project/compose.map.yml': `      ${FLAG}: "\${${FLAG}:-1}"`
 }
 const ALLOWED = {
-  'docker-compose.yml': `      - TASK_E2E_UPDATE_BASELINES=\${TASK_E2E_UPDATE_BASELINES:-}`,
+  'docker-compose.yml': `      - ${FLAG}=\${${FLAG}:-}`,
   '.config/gitlab/ci/off.yml': '  TASK_E2E_UPDATE_BASELINES: "0"',
   '.config/codeceptjs/README.md': 'TASK_E2E_UPDATE_BASELINES=1 task project:test:e2e',
   'project/app/Taskfile.yml': '        TASK_E2E_UPDATE_BASELINES=1  regenerate drifted baselines (local only)',
