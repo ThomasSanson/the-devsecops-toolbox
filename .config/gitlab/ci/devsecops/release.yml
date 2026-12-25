@@ -7,6 +7,11 @@ release:
   # default branch.
   resource_group: release
   extends: .docker-job
+  # GitLab gives a CI/CD variable kept for an environment only to the jobs that
+  # name it. `access` reads the variable and records no deployment.
+  environment:
+    name: release
+    action: access
   variables:
     # Variables for Docker (likely used within 'task release')
     TASK_DOCKER_CE_AUTH_ENABLED: "true"

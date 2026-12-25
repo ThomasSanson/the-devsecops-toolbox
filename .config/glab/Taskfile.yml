@@ -546,6 +546,9 @@ tasks:
         2. Check existing tokens and their access_level
         3. Create, rotate, or recreate as needed
         4. Store token as CI/CD variable (masked, optionally protected)
+        5. Keep the variable for the 'renovate' environment, so that only the jobs
+           naming it can read the token. Until the feedback job names it on the
+           default branch, the environment of the variable is unchanged.
     vars:
       TASK_GLAB_RENOVATE_TOKEN_NAME: '{{.TASK_GLAB_RENOVATE_TOKEN_NAME | default "TASK_RENOVATE_TOKEN"}}'
       TASK_GLAB_RENOVATE_TOKEN_PROTECTED: '{{.TASK_GLAB_RENOVATE_TOKEN_PROTECTED | default "true"}}'
@@ -623,6 +626,9 @@ tasks:
         2. Check existing tokens and their access_level
         3. Create, rotate, or recreate as needed
         4. Store token as CI/CD variable (masked, optionally protected)
+        5. Keep the variable for the 'release' environment, so that only the jobs
+           naming it can read the token. Until the plan and release jobs name it on the
+           default branch, the environment of the variable is unchanged.
     vars:
       TASK_GLAB_COMMITIZEN_TOKEN_NAME: '{{.TASK_GLAB_COMMITIZEN_TOKEN_NAME | default "TASK_COMMITIZEN_TOKEN"}}'
       TASK_GLAB_COMMITIZEN_TOKEN_PROTECTED: '{{.TASK_GLAB_COMMITIZEN_TOKEN_PROTECTED | default "true"}}'

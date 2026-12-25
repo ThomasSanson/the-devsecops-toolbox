@@ -4,6 +4,11 @@ plan:
   needs: [] # Allows parallel execution
   resource_group: deployment-only-sync
   extends: .docker-job
+  # GitLab gives a CI/CD variable kept for an environment only to the jobs that
+  # name it. `access` reads the variable and records no deployment.
+  environment:
+    name: release
+    action: access
   script:
     - task plan
   rules:

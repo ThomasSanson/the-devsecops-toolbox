@@ -260,8 +260,11 @@ task project:test:e2e -- --grep "@render-matrix"
 | Variable                | Purpose                                                         |
 |-------------------------|-----------------------------------------------------------------|
 | `TASK_COMMITIZEN_TOKEN` | Commitizen release token for Git push and branch-protection API |
+| `TASK_RENOVATE_TOKEN`   | Renovate token to open its merge requests                       |
 | `GITLAB_USER_LOGIN`     | GitLab username (auto)                                          |
 | `GITLAB_USER_EMAIL`     | GitLab email (auto)                                             |
+
+`task devsecops:init` creates both tokens. GitLab gives `TASK_COMMITIZEN_TOKEN` only to the jobs of the `release` environment (`plan` and `release`), and `TASK_RENOVATE_TOKEN` only to the one of the `renovate` environment (`feedback`).
 
 ---
 

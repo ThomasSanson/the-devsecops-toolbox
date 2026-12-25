@@ -10,6 +10,10 @@ TOKEN_FORCE="${TASK_GLAB_PROJECT_TOKEN_FORCE:-false}"
 TOKEN_ACCESS_LEVEL="${TASK_GLAB_PROJECT_TOKEN_ACCESS_LEVEL:-40}"
 TOKEN_SCOPES="${TASK_GLAB_PROJECT_TOKEN_SCOPES:-api}"
 TOKEN_LABEL="${TASK_GLAB_PROJECT_TOKEN_LABEL:-Project token}"
+# The GitLab environment the CI/CD variable is kept for, and the jobs that read
+# it. GitLab gives such a variable only to the jobs that name the environment.
+TOKEN_ENVIRONMENT="${TASK_GLAB_PROJECT_TOKEN_ENVIRONMENT:-}"
+TOKEN_JOBS="${TASK_GLAB_PROJECT_TOKEN_JOBS:-}"
 
 detect_gitlab_host_from_remotes() {
   for remote_name in $(git remote 2>/dev/null); do
@@ -91,10 +95,87 @@ scopes_to_json() {
   echo "$result"
 }
 
+# Sets VARIABLE_ENVIRONMENT: the environment to keep the CI/CD variable for, or
+# nothing to leave it as it is. The jobs of the default branch must name that
+# environment first: a project still on an earlier toolbox has jobs that name
+# none, and its release would lose the token. A project with no pipeline yet
+# gets jobs that name it.
+choose_variable_environment() {
+  local lint unnamed
+  VARIABLE_ENVIRONMENT=""
+  [ -n "$TOKEN_ENVIRONMENT" ] || return 0
+
+  lint=$(glab api "projects/${PROJECT_PATH_ENCODED}/ci/lint?include_jobs=true" 2>/dev/null | strip_glab_noise) || true
+  if ! echo "$lint" | jq -e '.valid == true and (.jobs | type == "array")' >/dev/null 2>&1; then
+    if has_no_pipeline; then
+      VARIABLE_ENVIRONMENT="$TOKEN_ENVIRONMENT"
+    else
+      echo "   ⚠️  GitLab could not read the pipeline of the default branch: the environment of CI/CD variable '${TOKEN_NAME}' is unchanged"
+    fi
+    return 0
+  fi
+
+  unnamed=$(echo "$lint" | jq -r --arg env "$TOKEN_ENVIRONMENT" --arg jobs "$TOKEN_JOBS" '
+    ($jobs | split(" ")) as $readers
+    | [.jobs[] | select(.name | IN($readers[])) | select(.environment != $env) | .name] | join(", ")')
+  if [ -n "$unnamed" ]; then
+    echo "   ⏳ On the default branch, these jobs do not name the '${TOKEN_ENVIRONMENT}' environment yet: ${unnamed}"
+    echo "      The environment of CI/CD variable '${TOKEN_NAME}' is unchanged: merge the toolbox update, then run this again"
+    return 0
+  fi
+  VARIABLE_ENVIRONMENT="$TOKEN_ENVIRONMENT"
+}
+
+# True only when GitLab answers that the default branch has no pipeline file, or
+# that the repository has no commit yet.
+has_no_pipeline() {
+  local config_path answer
+  config_path=$(glab api "projects/${PROJECT_PATH_ENCODED}" 2>/dev/null | jq -r '.ci_config_path // empty') || return 1
+  [ -z "$config_path" ] || [ "$config_path" = ".gitlab-ci.yml" ] || return 1
+  answer=$(glab api "projects/${PROJECT_PATH_ENCODED}/repository/files/.gitlab-ci.yml?ref=HEAD" 2>/dev/null) || true
+  echo "$answer" | jq -e '.message | IN("404 File Not Found", "404 Commit Not Found")' >/dev/null 2>&1
+}
+
+# The API path of the CI/CD variable $1, of its copy for environment $2 if given.
+ci_variable_path() {
+  local path="projects/${PROJECT_PATH_ENCODED}/variables/$1"
+  [ -z "${2:-}" ] || path="${path}?filter%5Benvironment_scope%5D=$(printf '%s' "$2" | jq -sRr @uri)"
+  echo "$path"
+}
+
+# Prints the CI/CD variable $1. When it has several copies, one per environment,
+# GitLab refuses to choose: the one the jobs read today comes first.
+read_ci_variable() {
+  local scope var_json
+  for scope in "" "$VARIABLE_ENVIRONMENT" "*" "$TOKEN_ENVIRONMENT"; do
+    var_json=$(glab api "$(ci_variable_path "$1" "$scope")" 2>/dev/null | strip_glab_noise) || true
+    if echo "$var_json" | jq -e '.key' >/dev/null 2>&1; then
+      echo "$var_json"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Once the CI/CD variable $1 is kept for its environment, a second copy open to
+# every job would still give the token out: remove it.
+remove_open_copy() {
+  local open_copy
+  [ -n "$VARIABLE_ENVIRONMENT" ] || return 0
+  open_copy=$(ci_variable_path "$1" "*")
+  glab api "$open_copy" 2>/dev/null | strip_glab_noise | jq -e '.key' >/dev/null 2>&1 || return 0
+  if glab api --method DELETE "$open_copy" >/dev/null 2>&1; then
+    echo "   🗑️  Removed the copy of CI/CD variable '$1' that every job could read"
+  else
+    echo "   ❌ Failed to remove the copy of CI/CD variable '$1' that every job can read"
+    return 1
+  fi
+}
+
 store_ci_variable() {
   local var_name="$1"
   local protected="$2"
-  local api_response token_value payload result var_check
+  local api_response token_value payload result var_check scope
 
   api_response=$(cat)
   token_value=$(echo "$api_response" | strip_glab_noise | jq -r '.token // empty')
@@ -103,30 +184,28 @@ store_ci_variable() {
     return 1
   fi
 
-  var_check=$(glab api "projects/${PROJECT_PATH_ENCODED}/variables/${var_name}" 2>/dev/null | strip_glab_noise) || true
-  if echo "$var_check" | jq -e '.key' >/dev/null 2>&1; then
-    payload=$(jq -n \
-      --arg val "$token_value" \
-      --arg prot "$protected" \
-      '{value: $val, masked: "true", protected: $prot}')
+  payload=$(jq -n \
+    --arg val "$token_value" \
+    --arg prot "$protected" \
+    --arg env "$VARIABLE_ENVIRONMENT" \
+    '{value: $val, masked: "true", protected: $prot}
+      + (if $env == "" then {} else {environment_scope: $env} end)')
+  if var_check=$(read_ci_variable "$var_name"); then
+    scope=$(echo "$var_check" | jq -r '.environment_scope // empty')
     result=$(
       echo "$payload" |
-        glab api --method PUT "projects/${PROJECT_PATH_ENCODED}/variables/${var_name}" \
+        glab api --method PUT "$(ci_variable_path "$var_name" "$scope")" \
           --input - -H "Content-Type: application/json" 2>/dev/null |
         strip_glab_noise
-    )
+    ) || true
   else
-    payload=$(jq -n \
-      --arg key "$var_name" \
-      --arg val "$token_value" \
-      --arg prot "$protected" \
-      '{key: $key, value: $val, masked: "true", protected: $prot}')
     result=$(
       echo "$payload" |
+        jq --arg key "$var_name" '. + {key: $key}' |
         glab api --method POST "projects/${PROJECT_PATH_ENCODED}/variables" \
           --input - -H "Content-Type: application/json" 2>/dev/null |
         strip_glab_noise
-    )
+    ) || true
   fi
 
   if echo "$result" | jq -e '.key' >/dev/null 2>&1; then
@@ -142,8 +221,7 @@ ci_variable_token_id() {
   local var_name="$1"
   local var_json hidden cred host
 
-  var_json=$(glab api "projects/${PROJECT_PATH_ENCODED}/variables/${var_name}" 2>/dev/null | strip_glab_noise) || return 0
-  echo "$var_json" | jq -e '.key' >/dev/null 2>&1 || return 0
+  var_json=$(read_ci_variable "$var_name") || return 0
 
   # Hidden variables: GitLab does not expose their value through the API,
   # so we cannot prove sync with the active PAT. Force re-rotation rather
@@ -178,15 +256,19 @@ verify_ci_variable_token() {
   [ -n "$self_id" ] && [ "$self_id" = "$2" ]
 }
 
-# A variable holding the right token can still have lost its masking or its
-# protection: put both back, value untouched, so the token is not rotated.
+# A variable holding the right token can still have lost its masking, its
+# protection or its environment: put them back, value untouched, so the token is
+# not rotated.
 repair_ci_variable_settings() {
   local var_name="$1"
   local protected="$2"
-  local var_json result
+  local var_json result scope guarded=true kept=true
 
-  var_json=$(glab api "projects/${PROJECT_PATH_ENCODED}/variables/${var_name}" 2>/dev/null | strip_glab_noise) || return 1
-  if echo "$var_json" | jq -e --arg prot "$protected" '.masked == true and (.protected | tostring) == $prot' >/dev/null; then
+  var_json=$(read_ci_variable "$var_name") || return 1
+  scope=$(echo "$var_json" | jq -r '.environment_scope // empty')
+  echo "$var_json" | jq -e --arg prot "$protected" '.masked == true and (.protected | tostring) == $prot' >/dev/null || guarded=false
+  [ -z "$VARIABLE_ENVIRONMENT" ] || [ "$scope" = "$VARIABLE_ENVIRONMENT" ] || kept=false
+  if [ "$guarded" = true ] && [ "$kept" = true ]; then
     return 0
   fi
 
@@ -194,8 +276,9 @@ repair_ci_variable_settings() {
   # never on a command line nor printed.
   result=$(
     echo "$var_json" |
-      jq --arg prot "$protected" '{value, masked: "true", protected: $prot}' |
-      glab api --method PUT "projects/${PROJECT_PATH_ENCODED}/variables/${var_name}" \
+      jq --arg prot "$protected" --arg env "$VARIABLE_ENVIRONMENT" '{value, masked: "true", protected: $prot}
+        + (if $env == "" then {} else {environment_scope: $env} end)' |
+      glab api --method PUT "$(ci_variable_path "$var_name" "$scope")" \
         --input - -H "Content-Type: application/json" 2>/dev/null |
       strip_glab_noise
   ) || true
@@ -203,7 +286,10 @@ repair_ci_variable_settings() {
     echo "   ❌ Failed to repair the settings of CI/CD variable '${var_name}'"
     return 1
   fi
-  echo "   🔒 CI/CD variable '${var_name}' settings repaired (masked=true, protected=${protected})"
+  [ "$guarded" = true ] ||
+    echo "   🔒 CI/CD variable '${var_name}' settings repaired (masked=true, protected=${protected})"
+  [ "$kept" = true ] ||
+    echo "   🎯 CI/CD variable '${var_name}' is now kept for the '${VARIABLE_ENVIRONMENT}' environment"
 }
 
 # Put a new token in place of token $1 (none when empty): create it, store it in
@@ -252,12 +338,14 @@ replace_token() {
   fi
   echo "   ✅ CI/CD variable '${TOKEN_NAME}' signs in as the new token #${new_id}"
 
-  [ -n "$old_id" ] || return 0
-  if glab api --method DELETE "projects/${PROJECT_PATH_ENCODED}/access_tokens/${old_id}" >/dev/null 2>&1; then
-    echo "   🗑️  Revoked the old token #${old_id}"
-  else
-    echo "   ⚠️  Could not revoke the old token #${old_id}, the next run will: the CI/CD variable no longer holds it"
+  if [ -n "$old_id" ]; then
+    if glab api --method DELETE "projects/${PROJECT_PATH_ENCODED}/access_tokens/${old_id}" >/dev/null 2>&1; then
+      echo "   🗑️  Revoked the old token #${old_id}"
+    else
+      echo "   ⚠️  Could not revoke the old token #${old_id}, the next run will: the CI/CD variable no longer holds it"
+    fi
   fi
+  remove_open_copy "$TOKEN_NAME" || exit 1
 }
 
 check_permissions() {
@@ -276,6 +364,7 @@ check_permissions() {
 echo "🔐 ${TOKEN_LABEL} Token Setup"
 check_permissions
 
+choose_variable_environment
 SCOPE_JSON=$(scopes_to_json "$TOKEN_SCOPES")
 REQUIRED_ACCESS_LEVEL="$TOKEN_ACCESS_LEVEL"
 
@@ -321,6 +410,7 @@ if [ "$COUNT" -eq 1 ]; then
   else
     if verify_ci_variable_token "$TOKEN_NAME" "$EXISTING_ID"; then
       repair_ci_variable_settings "$TOKEN_NAME" "$TOKEN_PROTECTED" || exit 1
+      remove_open_copy "$TOKEN_NAME" || exit 1
       echo "   ✅ Token '${TOKEN_NAME}' exists and is valid (access_level=${EXISTING_ACCESS})"
       echo "✅ Done! ${TOKEN_LABEL} is ready to use."
       exit 0

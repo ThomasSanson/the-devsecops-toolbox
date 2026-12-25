@@ -399,9 +399,23 @@ For the complete list of variables and their default values, see [`.env.dist`](.
 ### GitLab CI/CD Variables
 The following variables need to be configured in your GitLab CI/CD settings:
 
-- `TASK_COMMITIZEN_TOKEN`: Project access token used by release push/protection and deployment-policy synchronization (managed by `task devsecops:init`)
+- `TASK_COMMITIZEN_TOKEN`: Project access token used by release push/protection and deployment-policy synchronization (managed by `task devsecops:init`). Only the jobs of the `release` environment, `plan` and `release`, can read it.
+- `TASK_RENOVATE_TOKEN`: Project access token Renovate opens its merge requests with (managed by `task devsecops:init`). Only the job of the `renovate` environment, `feedback`, can read it.
 - `GITLAB_USER_LOGIN`: Your GitLab username (automatically provided)
 - `GITLAB_USER_EMAIL`: Your GitLab email (automatically provided)
+
+If a job of your own needs one of these two tokens, give it the same environment:
+
+```yaml
+my-release-job:
+  environment:
+    name: release
+    action: access
+```
+
+A project set up by an earlier release keeps both tokens readable by every job.
+Once the update that names the environments is on the default branch, run
+`task devsecops:init` again: it keeps each token for its environment.
 
 Deployment-only merge requests can keep code checks and release while omitting
 the other phases. This requires GitLab 19.2 or later. Set

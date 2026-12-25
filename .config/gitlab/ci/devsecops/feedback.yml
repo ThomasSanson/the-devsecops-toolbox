@@ -5,6 +5,11 @@ feedback:
     - job: release
       optional: true
   extends: .docker-job
+  # GitLab gives a CI/CD variable kept for an environment only to the jobs that
+  # name it. `access` reads the variable and records no deployment.
+  environment:
+    name: renovate
+    action: access
   script:
     - pipx install copier
     - task feedback
