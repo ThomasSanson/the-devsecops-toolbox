@@ -818,6 +818,23 @@ async function waitBranchDeleted (sourceBranch) {
   throw new Error(`Source branch "${sourceBranch}" was not deleted after 30 checks`)
 }
 
+// GitLab empties its cached list of branches just AFTER it deletes one: for a
+// moment the API answers 404 while the merge request page still says "Did not
+// delete the source branch". Too short to meet on every run, so the first
+// answer the page gets is put back in that moment. Every later one is GitLab's.
+async function openPageBeforeBranchCacheExpires () {
+  const served = { count: 0 }
+  await I.usePlaywrightTo('answer once as before the branch deletion', async ({ page }) => {
+    await page.route(/\/cached_widget\.json/, async route => {
+      const response = await route.fetch()
+      const json = { ...await response.json(), source_branch_exists: true }
+      served.count++
+      await route.fulfill({ response, json })
+    }, { times: 1 })
+  })
+  return served
+}
+
 storyboardStep(When, 'the developer answers the question themselves and merges it', async () => {
   const blocked = await mergeMergeRequest(global.pubPrivate, global.pubMrIid, lambdaHeaders())
   if (blocked.status < 400) {
@@ -851,9 +868,11 @@ storyboardStep(When, 'the developer answers the question themselves and merges i
   }
   await waitBranchDeleted(sourceBranch)
 
+  const early = await openPageBeforeBranchCacheExpires()
   await storyFrame('publication-mr-merged', gitlabUrl.mr(global.pubPrivate, global.pubMrIid), {
     waitText: 'Merged by', height: MR_HEIGHT, prepare: () => activityShows('merged')
   })
+  if (early.count !== 1) throw new Error('The page never asked for cached_widget.json: this card no longer meets the late branch cache')
 })
 
 storyboardStep(Then, 'the pipeline still refuses, and names the person who answered', async () => {
