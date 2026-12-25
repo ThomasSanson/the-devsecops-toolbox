@@ -28,13 +28,16 @@
 #
 #   "Environment failed" is an <error> element, or a failure whose text says
 #   the test stopped before its own check: a refused connection, an unknown
-#   host, a missing module, a failed hook. A runner may file those as a plain
-#   <failure> (this repository's reporter files everything that way), so the
-#   words are read, not only the element.
+#   host, a missing module, a failed hook, a picture with no reference image to
+#   be compared with. A runner may file those as a plain <failure> (this
+#   repository's reporter files everything that way), so the words are read, not
+#   only the element.
 #
 #   This gate is for the LOCAL loop, between writing the test and writing the
 #   code. It is deliberately not a CI job: on a merge request the code is
-#   already there, so every test is expected to pass.
+#   already there, so every test is expected to pass. When the test alone was
+#   pushed first and CI ran it, download the report of that job and name its
+#   folder in REPORT_DIR.
 #
 # USAGE:
 #   task devsecops:test:check:red-is-real -- @my-tag
@@ -93,8 +96,11 @@ echo -e "${BLUE}🔴 Red-is-real gate (scenario: ${TAG})${NC}"
 # a module that is not there, a hook (mocha's titles, CodeceptJS's suite hooks)
 # that failed before the scenario ran. Read in the testcase's name and in the
 # failure's message and text.
+# A picture with no reference image fails whatever the page shows. The visual
+# helper says "No baseline image found"; the storyboard engine lists every
+# picture at the end of the story (see unproven below).
 # cspell:ignore ECONNREFUSED ENOTFOUND EHOSTUNREACH ENETUNREACH
-INFRA='ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|connection refused|Connection refused|net::ERR_|Cannot find module|Cannot find package|No module named|(before|after) (each|all)(&quot;|") hook|BeforeSuite|AfterSuite|(Before|After) hook'
+INFRA='ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|connection refused|Connection refused|net::ERR_|Cannot find module|Cannot find package|No module named|(before|after) (each|all)(&quot;|") hook|BeforeSuite|AfterSuite|(Before|After) hook|No baseline image found'
 
 # Every recorded run of a scenario named by TAG, one per line: status, name,
 # message. The status is passed, skipped, failed (on the test's own check) or
@@ -138,10 +144,16 @@ records() {
       }
       return 0
     }
+    # Did the test stop before its own check? The list of the storyboard engine
+    # counts as a proof as soon as one of its pictures was compared and differs.
+    function unproven(said) {
+      if (said ~ infra) return 1
+      return said ~ /no baseline yet/ && said !~ /% different|not the same size/
+    }
     function flush(   status) {
       if (!pending) return
       if (named(name)) {
-        status = failed ? ((broken || evidence ~ infra) ? "broken" : "failed") : (skipped ? "skipped" : "passed")
+        status = failed ? ((broken || unproven(evidence)) ? "broken" : "failed") : (skipped ? "skipped" : "passed")
         printf "%s\t%s\t%s\n", status, name, msg
       }
       pending = 0; name = ""; msg = ""; failed = 0; skipped = 0; broken = 0; evidence = ""; inside = 0
@@ -264,9 +276,9 @@ if [ -z "${failure}" ] && [ -n "${broken}" ]; then
   echo -e "${RED}❌ The scenario tagged ${TAG} stopped before its own check: its environment failed, not the test.${NC}"
   echo "   scenario: $(printf '%s' "${broken}" | cut -f2 | unescape)"
   echo "   error   : $(printf '%s' "${broken}" | cut -f3 | unescape)"
-  echo "   A refused connection, an unknown host, a missing module or a failed hook"
-  echo "   fails whatever the code does, so it proves nothing about the code. Make the"
-  echo "   test reach what it checks, then ask again."
+  echo "   A refused connection, an unknown host, a missing module, a failed hook or a"
+  echo "   picture with no reference image fails whatever the code does, so it proves"
+  echo "   nothing about the code. Make the test reach what it checks, then ask again."
   exit 1
 fi
 

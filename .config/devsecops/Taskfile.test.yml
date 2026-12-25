@@ -462,8 +462,9 @@ tasks:
         while loading its files exits non-zero and records nothing — a crash,
         not a proof — and is refused.
         So are a failure on the test's environment rather than its own check
-        (a refused connection, a missing module, a failed hook), a tag that
-        names several scenarios, and a report cut short.
+        (a refused connection, a missing module, a failed hook, a picture with
+        no reference image), a tag that names several scenarios, and a report
+        cut short.
 
         Deliberately NOT in the `default` task and NOT a CI job: it gates the
         LOCAL loop, between writing the test and writing the code. On a merge
