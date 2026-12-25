@@ -89,7 +89,7 @@ Visual regression tests (`assertVisualMatch`) are meaningful human-readable chec
 **FORBIDDEN — these are cheats, never do them:**
 
 - Raising `tolerance` in `codecept.conf.js`
-- Lowering `threshold` in `codecept.conf.js`
+- Raising `threshold` in `codecept.conf.js`
 - Skipping or commenting out a visual assertion
 - Regenerating baselines just to make them match without understanding why they differ
 

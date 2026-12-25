@@ -138,7 +138,7 @@ The cards prove the fact; the WORDS make a stranger understand it. A storyboard 
 ### When a visual test fails — the only honest fixes
 
 - Content differs → fix the **code** so the output is correct.
-- Rendering differs (font / DPI / sub-pixel) → fix the deterministic launch args; do NOT raise tolerance, lower threshold, or skip the assertion.
+- Rendering differs (font / DPI / sub-pixel) → fix the deterministic launch args; do NOT raise tolerance or threshold, or skip the assertion.
 - Legitimate evolution (e.g. a version bump) → regenerate the baseline in the SAME environment, and only after you understand exactly why it changed.
 
 ### Reference — the framework's own e2e suite (mirror this pattern in your tests)

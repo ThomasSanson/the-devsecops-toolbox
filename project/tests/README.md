@@ -138,7 +138,7 @@ This writes the element-cropped actuals over `screenshots/base/` instead of asse
 
 - Tag every scenario with `@e2e` plus a unique story tag used as the replay filter, a plain kebab tag (`@release-window`, `@self-healing`). Every scenario is a storyboard story.
 - Filter dynamic noise from terminal captures with the noise-pattern lists (per-step file, plus `TERMINAL_NOISE_PATTERNS` in `support/terminal/capture.js`). Page objects mask dates, avatars, the top bar and per-run project names so GitLab pages render deterministically.
-- Visual regression uses `tolerance: 0` (pixel-perfect). Raising the tolerance, lowering the threshold or skipping a visual assertion is forbidden.
+- Visual regression uses `tolerance: 0` (pixel-perfect). Raising the tolerance or the threshold, or skipping a visual assertion is forbidden.
 
 ## Former legacy suites — `bootstrap/`, `gitlab/`, `template/`
 

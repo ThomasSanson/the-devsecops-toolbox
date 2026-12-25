@@ -29,7 +29,10 @@ const REFUSED = {
   'project/tests/e2e/setup.js': "process.env.TASK_E2E_UPDATE_BASELINES = '1'",
   'project/tests/e2e/codecept.conf.js': '      threshold: 0.2,',
   'project/tests/a/codecept.conf.js': '      threshold: 0.11,',
-  'project/tests/b/codecept.conf.js': '      threshold: 1,'
+  'project/tests/b/codecept.conf.js': '      threshold: 1,',
+  'project/tests/f/codecept.conf.js': '      "threshold": 0.9,',
+  'project/compose.default.yml': '      - TASK_E2E_UPDATE_BASELINES=${TASK_E2E_UPDATE_BASELINES:-1}',
+  'project/compose.map.yml': '      TASK_E2E_UPDATE_BASELINES: "${TASK_E2E_UPDATE_BASELINES:-1}"'
 }
 const ALLOWED = {
   'docker-compose.yml': '      - TASK_E2E_UPDATE_BASELINES=${TASK_E2E_UPDATE_BASELINES:-}',

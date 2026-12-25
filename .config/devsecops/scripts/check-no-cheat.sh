@@ -20,6 +20,9 @@
 #     @pytest.mark.skip      the same, in Python — and t.Skip(, @Disabled,
 #     it.skip( / @Ignore     @Ignore, describe.skip(: one word per language
 #     tolerance: <non-zero>  a picture check that accepts a difference
+#     threshold: > 0.1       a picture check that overlooks pixels that differ
+#     TASK_E2E_UPDATE_BASELINES=1   written in a file, it rewrites the
+#                            reference images instead of comparing them
 #     allow_failure: true    a job allowed to fail with no consequence
 #     a silenced linter      inside the tests, where it has no business being
 #
@@ -147,6 +150,20 @@ add_rule tests "${TEST_PATHS}" '^[[:space:]]*x(Scenario|Feature|Describe|It)[[:s
 # Any non-zero digit counts: 0.1 accepts a difference just as much as 1 does.
 add_rule tests "${TEST_PATHS}" '^[[:space:]]*tolerance:[[:space:]]*[0-9.]*[1-9]' \
   'a picture check that accepts a difference: it stops proving anything'
+# How far apart two colours must be to count as different, from 0 to 1. The
+# suites ship with 0.1; above it, pixels that differ go unseen. Read in the
+# CodeceptJS configuration only: a coverage threshold of 80 is no cheat.
+add_rule tests '(^|/)codecept\.conf[^/]*\.[cm]?[jt]s$' '^[[:space:]]*["'\'']?threshold["'\'']?[[:space:]]*:[[:space:]]*(0?\.(1[0-9]*[1-9]|[2-9])|0*[1-9])' \
+  'a picture check that overlooks pixels that differ: it stops proving anything'
+# The update mode is typed by a developer, for one run. Written in a file, it
+# rewrites the references on every run. Only the value 1 turns it on, so
+# handing the variable over, ${TASK_E2E_UPDATE_BASELINES:-}, stays allowed, and
+# so does a help line that goes on after the 1. A default of 1, :-1, is on.
+UPDATE='TASK_E2E_UPDATE_BASELINES'
+Q="[\"'\`]?"
+add_rule tests '(^|/)(\.env[^/]*|[^/]*\.(ya?ml(\.jinja)?|[cm]?[jt]s|sh))$' \
+  "^[[:space:]]*(-[[:space:]]+)?${Q}((export[[:space:]]+)?${UPDATE}=${Q}1${Q}[[:space:]]*\$|(-[[:space:]]+${Q}|export[[:space:]]+)${UPDATE}=${Q}1|${UPDATE}${Q}:[[:space:]]*${Q}1${Q}[[:space:]]*(#.*)?\$|(-[[:space:]]+)?${Q}${UPDATE}${Q}(=|:[[:space:]]*)${Q}[$][{]${UPDATE}:?-1[}]|process\.env\.${UPDATE}[[:space:]]*=[[:space:]]*${Q}1)" \
+  'a picture check that rewrites its references: it compares each page with itself'
 # MODIFIED files only, and the reason is worth stating: turning an EXISTING job
 # into one that may fail is the cheat. A file that arrives whole — installing
 # the framework, adding a pipeline — carries no job that was ever green, and
