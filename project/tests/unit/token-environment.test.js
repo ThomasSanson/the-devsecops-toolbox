@@ -23,7 +23,20 @@ const { execFileSync, spawn } = require('child_process')
 
 const REPO = fs.existsSync('/workspace/.config/glab/Taskfile.yml') ? '/workspace' : path.resolve(__dirname, '../../..')
 const NAME = 'TASK_COMMITIZEN_TOKEN'
-const HOST = 'gitlab.test' // glab reaches it at the stand-in's loopback address.
+const HOST = 'gitlab.test'
+// The test image has no glab: this one sends `glab api` to the stand-in GitLab
+// and, like the real one, prints the answer and fails on an HTTP error.
+const GLAB = `#!/usr/bin/env node
+const args = process.argv.slice(3)
+const option = name => args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : undefined
+const [method, , input] = ['--method', '--hostname', '--input', '-H'].map(option)
+const body = input && require('fs').readFileSync(0)
+const headers = { 'private-token': process.env.GITLAB_TOKEN }
+fetch(process.env.STAND_IN_API + args[0], { method, body, headers }).then(async response => {
+  process.stdout.write(await response.text())
+  process.exitCode = response.ok ? 0 : 1
+})
+`
 const DEVELOPER = 'developer-token-for-the-test'
 const PROJECT = `/api/v4/projects/${encodeURIComponent('group/project')}`
 
@@ -108,7 +121,7 @@ async function standInGitLab (state) {
       method: request.method,
       url: new URL(request.url, 'http://gitlab.test'), // DevSkim: ignore DS137138 -- Only a base to parse the path with.
       body: text ? JSON.parse(text) : {},
-      signedInWith: request.headers['private-token'] ?? (request.headers.authorization ?? '').replace('Bearer ', '')
+      signedInWith: request.headers['private-token']
     })
     response.writeHead(status, { 'Content-Type': 'application/json' })
     response.end(body === null ? '' : JSON.stringify(body))
@@ -123,7 +136,7 @@ async function init (state, ...options) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'token-environment-'))
   const server = await standInGitLab(state)
   try {
-    const api = `127.0.0.1:${server.address().port}` // DevSkim: ignore DS162092 -- The test's own stand-in API on loopback.
+    const api = `http://127.0.0.1:${server.address().port}/api/v4/` // DevSkim: ignore DS162092,DS137138 -- The test's own stand-in API on loopback.
     const project = path.join(dir, 'project')
     execFileSync('git', ['init', '--quiet', project])
     execFileSync('git', ['-C', project, 'remote', 'add', 'origin', `https://${HOST}/group/project.git`])
@@ -134,10 +147,15 @@ async function init (state, ...options) {
       `  glab: { taskfile: ${REPO}/.config/glab/Taskfile.yml, dir: ${project} }`,
       ''
     ].join('\n'))
-    const config = path.join(dir, 'glab')
-    fs.mkdirSync(config)
-    fs.writeFileSync(path.join(config, 'config.yml'), `hosts:\n  ${HOST}:\n    api_host: ${api}\n    api_protocol: http\n`, { mode: 0o600 })
-    const env = { ...process.env, HOME: dir, GLAB_CONFIG_DIR: config, GITLAB_HOST: HOST, GITLAB_TOKEN: DEVELOPER, NO_PROXY: '*' }
+    fs.writeFileSync(path.join(dir, 'glab'), GLAB, { mode: 0o755 })
+    const env = {
+      ...process.env,
+      HOME: dir,
+      PATH: `${dir}:${process.env.PATH}`,
+      GITLAB_HOST: HOST,
+      GITLAB_TOKEN: DEVELOPER,
+      STAND_IN_API: api
+    }
     const { code, out } = await new Promise(resolve => {
       const child = spawn('task', ['-d', dir, 'glab:commitizen-token', ...options], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] })
       let out = ''
