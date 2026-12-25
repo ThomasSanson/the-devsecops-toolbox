@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.4.5 (2026-12-25)
+
+### Fix
+
+- **glab**: keep main closed when GitLab adds its own protection rule
+
 ## 26.4.4 (2026-12-25)
 
 ### Fix
