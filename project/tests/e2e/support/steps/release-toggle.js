@@ -48,6 +48,12 @@
  * of 0.2.0, and the story proves neither runs the project's release step. A
  * merge request pipeline still runs it, as a dry run.
  *
+ * Chapter 7 — a second rule on the main branch is closed too (issue #418).
+ * GitLab protects the main branch by itself after the first push. When its rule
+ * lands at the same moment as the installation's, the main branch carries both,
+ * and the one that lets Maintainers push wins. The story gives the main branch
+ * two such rules, and proves the next release job closes both.
+ *
  * Both crashes are deterministic, not timing races. Chapter 1 points the
  * release's git server host at a name that does not resolve, so the push fails
  * while the door open and the re-lock (which go through the API URL) both still
@@ -166,6 +172,12 @@ async function mainRules (projectName, headers) {
   )
   if (!Array.isArray(res.data)) throw new Error(`Cannot list the protection rules (status ${res.status}): ${JSON.stringify(res.data)}`)
   return res.data.filter(rule => rule.name === 'main')
+}
+
+// Who may push, one level per rule of main, oldest rule first.
+async function mainPushLevels (projectName, headers) {
+  const rules = (await mainRules(projectName, headers)).sort((a, b) => a.id - b.id)
+  return rules.flatMap(rule => rule.push_access_levels.map(level => level.access_level))
 }
 
 // main is protected the way the toolbox leaves it at rest: nobody may push
@@ -345,6 +357,24 @@ async function waitForGitLabProtection (projectName, headers) {
     await sleep(1000)
   }
   throw new Error(`GitLab did not protect main within ${GITLAB_PROTECTS_MAIN_TIMEOUT_MS / 1000}s of the first push`)
+}
+
+// main as GitLab leaves it when its own rule lands at the same moment as the
+// installation's: a strict rule, and a second one that lets Maintainers push.
+// GitLab refuses a second rule of the same name unless both are created at
+// once, so create both at once, again until the two are there, strict first.
+async function addSecondRuleToMain (projectName, headers) {
+  const url = `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/protected_branches`
+  const create = pushLevel => freshPost(`${url}?name=main&merge_access_level=40&push_access_level=${pushLevel}`, {}, headers)
+  const deadline = Date.now() + LOCK_MAIN_TIMEOUT_MS
+  let levels = []
+  while (Date.now() < deadline) {
+    while ((await mainRules(projectName, headers)).length) await freshDelete(`${url}/main`, headers)
+    await Promise.all([create(0), create(40)])
+    levels = await mainPushLevels(projectName, headers)
+    if (levels.join() === '0,40') return
+  }
+  throw new Error(`Could not give main two rules, its last push levels: ${JSON.stringify(levels)}`)
 }
 
 // Wait for the feat push's bootstrap pipeline to actually exist (GitLab creates
@@ -728,9 +758,13 @@ storyboardStep(Then, 'the main branch is locked again even though the release cr
   const rules = await mainRules(PROJECT_NAME, rootHeaders)
   if (rules.length !== 1) throw new Error(`Expected one protection rule on main after the release, got ${rules.length}: ${JSON.stringify(rules)}`)
 
+  await protectedBranchesFrame('door-locked-after')
+})
+
+async function protectedBranchesFrame (frameName) {
   // The repository settings, their "Protected branches" section opened the way
   // a reader clicks it, and brought to the top of the card.
-  await gitlabFrame(I, 'door-locked-after', gitlabUrl.repoSettings(PROJECT_NAME), {
+  await gitlabFrame(I, frameName, gitlabUrl.repoSettings(PROJECT_NAME), {
     waitText: 'Protected branches',
     prepare: async () => {
       await I.executeScript(() => {
@@ -754,7 +788,7 @@ storyboardStep(Then, 'the main branch is locked again even though the release cr
       await settlePage(I, { quietMs: 300 })
     }
   })
-})
+}
 
 // ============================================
 // Chapter 2 — a release that cannot publish its image pushes nothing
@@ -987,4 +1021,19 @@ storyboardStep(Then, "a merge request pipeline still runs the project's release 
   if (names.join(',') !== '0.2.0') throw new Error(`Expected the tag 0.2.0 alone after the merge request's release, got: ${names.join(', ')}`)
 
   await releaseJobCard('merge-request-dry-run', jobId, { fold: ['Saving cache'] })
+})
+
+// ============================================
+// Chapter 7 — a second rule on the main branch is closed too
+// ============================================
+
+storyboardStep(Then, 'the next release job closes a second protection rule that let Maintainers push to the main branch', async () => {
+  const rootHeaders = await getRootHeaders()
+  await addSecondRuleToMain(PROJECT_NAME, rootHeaders)
+  await releaseWithNothingNew(startPipelineByHand, 'web')
+  // Twin: both rules are still there, and neither lets anyone push.
+  const levels = await mainPushLevels(PROJECT_NAME, rootHeaders)
+  if (levels.join() !== '0,0') throw new Error(`Expected two rules on main that let no one push, got push levels: ${JSON.stringify(levels)}`)
+
+  await protectedBranchesFrame('second-rule-closed')
 })
