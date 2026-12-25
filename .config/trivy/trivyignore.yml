@@ -6,7 +6,8 @@ misconfigurations:
     statement: Including sudo in the Dockerfile is essential to allow necessary administrative tasks during development within the DevContainer environment.
 
   - id: DS001
-    path: .config/kaniko/Dockerfile
+    paths:
+      - ".config/kaniko/Dockerfile"
     statement: >
       The use of the 'latest' tag is intentional for this development container
       as we require continuous access to the most recent Kaniko features.
@@ -14,15 +15,32 @@ misconfigurations:
       full control over the build environment.
 
   - id: DS002
-    path: .config/kaniko/Dockerfile
+    paths:
+      - ".config/kaniko/Dockerfile"
     statement: >
       Running as root is a fundamental requirement for Kaniko's operation
       as it needs elevated privileges to perform container operations.
       This is an inherent characteristic of Kaniko's architecture and
       cannot be modified without compromising its core functionality.
 
+  - id: DS002
+    paths:
+      - ".config/codeceptjs/Dockerfile"
+    statement: >
+      The test container drives Docker through the mounted socket, which
+      belongs to root on the host. It runs the project's own tests and
+      publishes no service.
+
   - id: DS026
-    path: .config/kaniko/Dockerfile
+    paths:
+      - ".config/codeceptjs/Dockerfile"
+    statement: >
+      The test container runs one test command and stops when it ends.
+      Nothing waits for it to become healthy.
+
+  - id: DS026
+    paths:
+      - ".config/kaniko/Dockerfile"
     statement: >
       The HEALTHCHECK instruction is deliberately omitted as this is a
       build-only container that does not operate as a long-running service.

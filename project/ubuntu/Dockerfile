@@ -54,4 +54,7 @@ RUN mkdir -p /workspace /cache && \
 
 USER ${BOOTSTRAP_USER}
 WORKDIR /workspace
+# A test container, not a service: nothing waits for it to become healthy.
+# The Compose service that starts it disables the check too.
+HEALTHCHECK NONE
 CMD ["bash", "-c", "while :; do sleep 10 & wait; done"]
