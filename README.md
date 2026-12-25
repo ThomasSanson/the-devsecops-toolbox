@@ -339,6 +339,10 @@ Your project's own Renovate rules go in `.config/renovate/config.project.json`, 
 Renovate reads that file on top of the toolbox's rules, and a toolbox update never touches it.
 Never edit `.config/renovate/config.json`: copier takes your lines for a choice of yours and stops bringing the toolbox's new rules.
 
+In a PHP project, `task renovate` installs Composer, so that `composer.lock` moves with `composer.json`.
+The lock is made for the oldest PHP that `composer.json` and the current `composer.lock` accept.
+If your application runs on a newer one, say so with `config.platform.php` in `composer.json`.
+
 `task devsecops:update` is the same thing asked for by hand — for a project without
 Renovate, for the day Renovate is broken, or simply to get the release now.
 It applies the release with the answers already stored in

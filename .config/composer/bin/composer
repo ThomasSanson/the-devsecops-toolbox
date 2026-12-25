@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+/**
+ * The composer that `task renovate` puts first on Renovate's PATH.
+ *
+ * Composer locks packages for the PHP it runs on. In CI that is the job's PHP,
+ * often newer than the application's: the lock then holds packages the
+ * application cannot install. A project settles it with config.platform.php in
+ * composer.json. Without it, this script gives Composer the oldest PHP that
+ * both composer.json and the current composer.lock accept, then runs the real
+ * composer with the same arguments.
+ */
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const { spawnSync } = require('child_process')
+
+const env = { ...process.env }
+env.PATH = (env.PATH || '').split(path.delimiter)
+  .filter(dir => path.resolve(dir) !== __dirname)
+  .join(path.delimiter)
+
+function readJson (file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (_) {
+    return {} // Composer reports a missing or broken file better than we can.
+  }
+}
+
+function compare (a, b) {
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0)
+  }
+  return 0
+}
+
+// "^7.4 || ^8.1" -> [7, 4]: the first version of each alternative, the lowest wins.
+function oldestAccepted (constraint) {
+  return String(constraint).split('|')
+    .map(part => part.match(/\d+(\.\d+){0,2}/))
+    .filter(Boolean)
+    .map(match => match[0].split('.').map(Number))
+    .sort(compare)[0]
+}
+
+function phpOfProject () {
+  const manifest = readJson('composer.json')
+  if (manifest.config && manifest.config.platform && manifest.config.platform.php) return null
+  const lock = readJson('composer.lock')
+  const versions = [manifest, ...(lock.packages || []), ...(lock['packages-dev'] || [])]
+    .map(pkg => pkg.require && pkg.require.php)
+    .filter(Boolean)
+    .map(oldestAccepted)
+    .filter(Boolean)
+    .sort(compare)
+  return versions.length ? versions[versions.length - 1].join('.') : null
+}
+
+function composer (args, options) {
+  const result = spawnSync('composer', args, { env, stdio: 'inherit', ...options })
+  if (result.error) {
+    console.error(`composer could not start: ${result.error.message}`)
+    process.exit(127)
+  }
+  return result
+}
+
+const php = phpOfProject()
+let home = null
+if (php) {
+  // A copy of Composer's home, so the setting never stays on the machine.
+  const current = composer(['config', '--global', 'home'], { stdio: ['ignore', 'pipe', 'ignore'] }).stdout.toString().trim()
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'composer-home-'))
+  for (const file of ['auth.json', 'config.json']) {
+    const source = path.join(current, file)
+    if (current && fs.existsSync(source)) fs.copyFileSync(source, path.join(home, file))
+  }
+  env.COMPOSER_HOME = home
+  composer(['config', '--global', 'platform.php', php], { stdio: 'ignore' })
+  console.error(`composer.json sets no config.platform.php: locking for PHP ${php}, the oldest the project accepts.`)
+}
+const { status } = composer(process.argv.slice(2))
+if (home) fs.rmSync(home, { recursive: true, force: true })
+process.exit(status === null ? 1 : status)
