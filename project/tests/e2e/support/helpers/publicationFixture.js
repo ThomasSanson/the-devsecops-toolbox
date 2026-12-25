@@ -9,11 +9,11 @@
  * to it (`~/<name>-public.git`). The cards then type the shipped tasks into the
  * live terminal.
  *
- * The stand-in forge runs in the test runner and answers the container as
- * http://fixture-forge:8080. It is a stand-in on purpose: a real GitLab cannot
- * refuse one endpoint on demand, and these contracts are about what the
- * publication does when it does. Typed on camera, it says what it was told and
- * what it was asked:
+ * The stand-in forge runs in the test runner and answers the container at
+ * fixture-forge:8080. It is a stand-in on purpose: a real GitLab cannot refuse
+ * one endpoint on demand, and these contracts are about what the publication
+ * does when it does. Typed on camera, it says what it was told and what it was
+ * asked:
  *   curl -s -d 'POST /discussions' fixture-forge:8080/fixture/refuse
  *   curl -s fixture-forge:8080/fixture/requests
  * The source-publication journey covers the real GitLab API.
