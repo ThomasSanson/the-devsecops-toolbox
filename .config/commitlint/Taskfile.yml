@@ -86,7 +86,8 @@ tasks:
   lint-message:
     desc: Lint a specific commit message file (for commit-msg hook).
     deps:
-      - install
+      - task: install
+        silent: true
     summary: |
       ℹ️ Description:
         Runs commitlint --edit on a specific file provided as an argument.
