@@ -1,4 +1,4 @@
-/* global inject Given When Then Before After */
+/* global inject Given When Then Before After document window */
 /**
  * @toolbox-update-conflict: a toolbox release and the developer's own edit
  * change the SAME line of a framework file (the CI image of .gitlab-ci.yml), on
@@ -343,6 +343,41 @@ storyboardStep(When, 'the developer runs the toolbox update to the release that 
   if (await mainTitle() !== TEAM_COMMIT) throw new Error('The update moved the main branch')
 })
 
+// GitLab measures the height left for the Files panel several times while the
+// page loads, and two measurements can overlap: when the older one comes in
+// last, the panel stays short (issue #406). This makes it happen on every run:
+// the panel's first measurement is kept, then given to GitLab a second time.
+const FILES_PANEL = '.file-tree-browser'
+
+async function keepFirstPanelMeasure () {
+  await I.usePlaywrightTo("keep the Files panel's first measurement", async ({ page }) => {
+    await page.addInitScript((selector) => {
+      window.IntersectionObserver = class extends window.IntersectionObserver {
+        constructor (callback, options) {
+          super((entries, observer) => {
+            const parent = document.querySelector(selector)?.parentElement
+            if (parent && !window.__e2eFirstMeasure && entries[0].target === parent) {
+              window.__e2eFirstMeasure = () => callback(entries, observer)
+            }
+            return callback(entries, observer)
+          }, options)
+        }
+      }
+    }, FILES_PANEL)
+  })
+}
+
+async function giveFirstPanelMeasureLast () {
+  const { before, after } = await I.executeScript((selector) => {
+    const height = () => parseFloat(document.querySelector(selector).style.height)
+    if (!window.__e2eFirstMeasure) return {}
+    const before = height()
+    window.__e2eFirstMeasure()
+    return new Promise(resolve => setTimeout(() => resolve({ before, after: height() }), 500))
+  }, FILES_PANEL)
+  if (!(after < before)) throw new Error(`Expected GitLab's first measurement to cut the Files panel short, its height went from ${before} to ${after}`)
+}
+
 // The repository page of the update branch, the Files panel open on .agents
 // and its rules, in a second tab so the terminal keeps its session. The twins:
 // the tree of the update branch on GitLab.
@@ -359,11 +394,17 @@ storyboardStep(Then, "GitLab shows the team's rule in .agents/rules on the updat
   if (!OLD_WORKFLOWS.every(n => skills.includes(n)) || JSON.stringify(links) !== JSON.stringify(skills)) {
     throw new Error(`Expected the eight guides among the skills, each with its .claude link: skills ${JSON.stringify(skills)}, links ${JSON.stringify(links)}`)
   }
-  await inNewTab(I, () => gitlabFrame(I, 'update-branch', gitlabUrl.tree(state.project, UPDATE_BRANCH), {
-    waitText: 'chore(deps): update devsecops toolbox to 1.0.1',
-    height: 1040,
-    prepare: () => unfoldFileTree(I, ['.agents', 'rules'])
-  }))
+  await inNewTab(I, async () => {
+    await keepFirstPanelMeasure()
+    await gitlabFrame(I, 'update-branch', gitlabUrl.tree(state.project, UPDATE_BRANCH), {
+      waitText: 'chore(deps): update devsecops toolbox to 1.0.1',
+      height: 1040,
+      prepare: async () => {
+        await unfoldFileTree(I, ['.agents', 'rules'])
+        await giveFirstPanelMeasureLast()
+      }
+    })
+  })
 })
 
 // The moved rule's page on the update branch, its conflict highlighted. The

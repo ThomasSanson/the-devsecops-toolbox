@@ -60,7 +60,7 @@ Feature: A toolbox release changes a line I edited myself, and the update merge 
     # Note: Copier first runs the release's migration, migrate-agents.sh: a toolbox file the team never changed is removed, so the release writes it fresh in .agents, and every other file moves there with git. One warning follows, for .agents/rules/stability.md and no other file. The update then opens merge request !1.
     # Copy: task devsecops:update
     When the developer runs the toolbox update to the release that moves the AI agent files to .agents
-    # Note: GitLab's page for the update branch, update-framework-devsecops, the Files panel open on .agents and its rules: our-team.md moved there, next to the toolbox rules.
+    # Note: GitLab's page for the update branch, update-framework-devsecops, the Files panel open on .agents and its rules: our-team.md moved there, next to the toolbox rules. The panel lists the files down to .gitignore, even when GitLab measures its height too early.
     # Note: The table lists .agents and .claude/skills, and no .agent folder is left. .agents holds rules and skills only: the eight step-by-step guides of release 1.0.0 came back as skills.
     Then GitLab shows the team's rule in .agents/rules on the update branch, and no .agent folder left
     # Note: The page of .agents/rules/stability.md on the update branch, the conflict highlighted. The release did not change this rule, it moved it, so Copier cannot tell the team's line from the toolbox's copy.

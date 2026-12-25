@@ -93,7 +93,7 @@ task devsecops:update
 
 [![Then GitLab shows the team's rule in .agents/rules on the update branch, and no .agent folder left](../../screenshots/base/03-evolution/agents-move/update-branch.webp)](../../screenshots/base/03-evolution/agents-move/update-branch.webp)
 
-GitLab's page for the update branch, update-framework-devsecops, the Files panel open on .agents and its rules: our-team.md moved there, next to the toolbox rules.
+GitLab's page for the update branch, update-framework-devsecops, the Files panel open on .agents and its rules: our-team.md moved there, next to the toolbox rules. The panel lists the files down to .gitignore, even when GitLab measures its height too early.
 The table lists .agents and .claude/skills, and no .agent folder is left. .agents holds rules and skills only: the eight step-by-step guides of release 1.0.0 came back as skills.
 
 </td>
