@@ -5,7 +5,7 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 12 steps · 12 frames
+> 13 steps · 13 frames
 
 **On this page**
 
@@ -228,6 +228,45 @@ http://gitlab/<lambda-user>/<project>/-/tags
 </tr>
 </table>
 
+<table width="100%">
+<tr>
+<th width="50%">
+
+**9. And the main branch, which had a second protection rule that let Maintainers push, is locked by both rules**
+
+</th>
+<th width="50%">
+
+
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![And the main branch, which had a second protection rule that let Maintainers push, is locked by both rules](../../screenshots/base/02-daily-work/release-window/second-rule-closed.webp)](../../screenshots/base/02-daily-work/release-window/second-rule-closed.webp)
+
+GitLab protects the main branch by itself, a moment after the first push. When its rule lands at the same moment as the one the installation creates, the main branch carries both, and the more open one wins: Maintainers can push. The test gave the main branch two such rules, "No one" and "Maintainers", before the relaunch above.
+The same "Protected branches" table as after the crash. The main branch is there twice, and "Allowed to push and merge" reads "No one" both times: the release pushed its version commit, then closed both rules, without deleting one.
+
+<details>
+<summary>Command</summary>
+
+```shell
+http://gitlab/<lambda-user>/<project>/-/settings/repository
+```
+
+</details>
+
+</td>
+<td width="50%" valign="top">
+
+
+
+</td>
+</tr>
+</table>
+
 <a name="storyboard-chapter-5"></a>
 
 ## The push token is not left behind
@@ -236,7 +275,7 @@ http://gitlab/<lambda-user>/<project>/-/tags
 <tr>
 <th width="50%">
 
-**9. Then the release job's copy of the project still points at GitLab without the push token**
+**10. Then the release job's copy of the project still points at GitLab without the push token**
 
 </th>
 <th width="50%">
@@ -279,12 +318,12 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<id>
 <tr>
 <th width="50%">
 
-**10. When a scheduled pipeline runs on the main branch with nothing new since 0.2.0, so the release job cuts no version and does not run the project's release step**
+**11. When a scheduled pipeline runs on the main branch with nothing new since 0.2.0, so the release job cuts no version and does not run the project's release step**
 
 </th>
 <th width="50%">
 
-**11. And a pipeline started by hand on the main branch does not run the project's release step either**
+**12. And a pipeline started by hand on the main branch does not run the project's release step either**
 
 </th>
 </tr>
@@ -329,7 +368,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<id>
 <tr>
 <th width="50%">
 
-**12. Then a merge request pipeline still runs the project's release step, as a dry run that publishes nothing**
+**13. Then a merge request pipeline still runs the project's release step, as a dry run that publishes nothing**
 
 </th>
 <th width="50%">
