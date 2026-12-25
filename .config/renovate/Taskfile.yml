@@ -105,7 +105,7 @@ tasks:
 
           # Renovate refreshes composer.lock with this composer, which keeps the
           # lock on the project's PHP instead of the PHP of the machine.
-          ENV_PREFIX="PATH=\"$PWD/.config/composer/bin:\$PATH\" $ENV_PREFIX"
+          ENV_PREFIX="PATH=\"$PWD/.config/renovate/composer/bin:\$PATH\" $ENV_PREFIX"
 
           # Print the final single-line command
           echo "$ENV_PREFIX $CMD"
@@ -114,7 +114,7 @@ tasks:
       # composer.lock behind. The local platform writes no lock: nothing to install.
       - cmd: |
           if [ "{{.TASK_RENOVATE_PLATFORM}}" != "local" ] && [ -n "$(git ls-files 'project/*composer.lock')" ]; then
-            sh .config/composer/install.sh || echo "⚠️ Composer could not be installed: Renovate will not refresh composer.lock."
+            sh .config/renovate/composer/install.sh || echo "⚠️ Composer could not be installed: Renovate will not refresh composer.lock."
           fi
         silent: true
       - cmd: "{{.TASK_RENOVATE_CMD}}"
