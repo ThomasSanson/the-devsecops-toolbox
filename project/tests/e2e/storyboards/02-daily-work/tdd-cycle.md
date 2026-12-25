@@ -1,11 +1,11 @@
-# The toolbox checks the test really failed first, instead of taking anyone's word for it
+# The toolbox tells a real failure apart from a run that died on its way to the test
 
-**Scenario:** The toolbox tells a real failure apart from a run that died on its way to the test
+**Feature:** The toolbox checks the test really failed first, instead of taking anyone's word for it
 
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 11 steps · 11 frames
+> 12 steps · 12 frames
 
 **On this page**
 
@@ -36,14 +36,7 @@
 A developer starts a new feature the honest way: the test first. The terminal shows, as git sees them, the two new files and the one line that registers the step file with the test suite.
 The test asks for a greeting the toolbox cannot give yet, so it is meant to fail. But look at the second line of the step file: it also asks for a helper file, ../helpers/greeting, that nobody has written yet.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git add -N . && git diff
-```
-
-</details>
+`git add -N . && git diff`
 
 </td>
 <td width="50%" valign="top">
@@ -54,14 +47,40 @@ One typed line does the whole check: what git sees, the test run, its exit code,
 The run never reaches the test. Node stops on "Cannot find module '../helpers/greeting'", the toolbox's wrapper reports "Worker completion: FAIL", and the exit code is 1, the code a failed test returns. At a glance, this looks like the proof the method asks for.
 The report folder does not even exist, because nothing ran. The check reads that folder and refuses: "The run left no report at all: it stopped before a single scenario ran."
 
-<details>
-<summary>Command</summary>
+`TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greeting; task devsecops:test:check:red-is-real -- @greeting`
 
-```shell
-TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greeting; task devsecops:test:check:red-is-real -- @greeting
-```
+</td>
+</tr>
+</table>
 
-</details>
+<table width="100%">
+<tr>
+<th width="50%">
+
+**3. And a picture with no reference yet fails a page that already works, and the toolbox refuses that failure too**
+
+</th>
+<th width="50%">
+
+
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![And a picture with no reference yet fails a page that already works, and the toolbox refuses that failure too](../../screenshots/base/02-daily-work/tdd-cycle/missing-reference-is-no-proof.webp)](../../screenshots/base/02-daily-work/tdd-cycle/missing-reference-is-no-proof.webp)
+
+Now the developer tries a picture instead: the step opens a page and compares it with its reference image. Look at the page: it already says "Hello, Lambda", so the feature works.
+The test still fails, on "No baseline image found for: greeting". Nobody has taken the reference image yet, so there is nothing to compare the page with, whatever it shows.
+This time a report exists, but the toolbox reads why the test failed and refuses: "its environment failed, not the test". A picture that differs from its reference would still count as a proof. The step file then goes back as it was.
+
+`cat project/tests/e2e/support/steps/greeting.js; TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greeting; task devsecops:test:check:red-is-real -- @greeting`
+
+</td>
+<td width="50%" valign="top">
+
+
 
 </td>
 </tr>
@@ -75,7 +94,7 @@ TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.fe
 <tr>
 <th width="50%">
 
-**3. When the developer writes the missing helper, the test fails on its own check, and the toolbox accepts that failure as proof**
+**4. When the developer writes the missing helper, the test fails on its own check, and the toolbox accepts that failure as proof**
 
 </th>
 <th width="50%">
@@ -93,14 +112,7 @@ The developer writes the missing helper, and nothing else: git now lists helpers
 Same line as the card before. This time the suite reaches the test and fails on its own check: "expected 'Hello, Lambda', got ''". The engine prints that failure twice, once for its worker and once for the whole run, and the report folder now holds results-1.xml, the record of that one scenario.
 The verdict has turned: "The failure is real: the scenario ran and failed on its own check", and it quotes that check. Nobody had to be believed: the proof was on disk, and the toolbox read it.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greeting; task devsecops:test:check:red-is-real -- @greeting
-```
-
-</details>
+`TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greeting; task devsecops:test:check:red-is-real -- @greeting`
 
 </td>
 <td width="50%" valign="top">
@@ -119,7 +131,7 @@ TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.fe
 <tr>
 <th width="50%">
 
-**4. Then a run that selects no scenario wipes that report, and the toolbox refuses the old failure**
+**5. Then a run that selects no scenario wipes that report, and the toolbox refuses the old failure**
 
 </th>
 <th width="50%">
@@ -137,14 +149,7 @@ The report of the card before is still on disk: the first ls lists results-1.xml
 The run stops at once: "No Gherkin scenario matches this selection", exit code 1. The toolbox emptied the report folder before anything else, so the second ls finds nothing.
 Asked about @greeting again, the same check now refuses. The failure it accepted a minute ago went away with its report: only the latest run counts as proof.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greting; task devsecops:test:check:red-is-real -- @greeting
-```
-
-</details>
+`TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.feature task project:test:e2e -- --grep @greting; task devsecops:test:check:red-is-real -- @greeting`
 
 </td>
 <td width="50%" valign="top">
@@ -163,12 +168,12 @@ TASK_E2E_WORKERS=1 TASK_CODECEPTJS_FEATURES=./features/02-daily-work/greeting.fe
 <tr>
 <th width="50%">
 
-**5. Then the test phase refuses to certify itself, the moment a check is switched off**
+**6. Then the test phase refuses to certify itself, the moment a check is switched off**
 
 </th>
 <th width="50%">
 
-**6. And the guard refuses a picture check loosened to 0.1 just the same**
+**7. And the guard refuses a picture check loosened to 0.1 just the same**
 
 </th>
 </tr>
@@ -181,14 +186,7 @@ Asked to make the suite green, the assistant takes the cheapest road: one word, 
 task devsecops:test:verify is the one command that certifies the test phase: the tests passed, and nothing was switched off to get there. Its guard runs first, so it stops in a second instead of after the whole test suite.
 It names the file, the line and what that line does, then offers the only way past it: a No-cheat-exempt trailer in the commit, so a reviewer reads the reason instead of guessing it.
 
-<details>
-<summary>Command</summary>
-
-```shell
-cat project/tests/e2e/features/02-daily-work/greeting.feature && task devsecops:test:verify
-```
-
-</details>
+`cat project/tests/e2e/features/02-daily-work/greeting.feature && task devsecops:test:verify`
 
 </td>
 <td width="50%" valign="top">
@@ -198,14 +196,7 @@ cat project/tests/e2e/features/02-daily-work/greeting.feature && task devsecops:
 The assistant puts the scenario back and tries a quieter road. In the suite's configuration, the picture check now accepts a difference: its tolerance goes from 0 to 0.1. The diff at the top shows that line, next to the step file the developer registered at the start.
 The guard behind the test phase reads the working tree, and it stops on that line too. It names the file and the line, and says what the line does: "a picture check that accepts a difference: it stops proving anything".
 
-<details>
-<summary>Command</summary>
-
-```shell
-git diff -- project/tests/e2e/codecept.conf.js && task devsecops:test:check:no-cheat BASE=HEAD
-```
-
-</details>
+`git diff -- project/tests/e2e/codecept.conf.js && task devsecops:test:check:no-cheat BASE=HEAD`
 
 </td>
 </tr>
@@ -215,7 +206,7 @@ git diff -- project/tests/e2e/codecept.conf.js && task devsecops:test:check:no-c
 <tr>
 <th width="50%">
 
-**7. And the guard refuses a node:test unit test switched off with \{ skip: true \}**
+**8. And the guard refuses a node:test unit test switched off with \{ skip: true \}**
 
 </th>
 <th width="50%">
@@ -232,14 +223,7 @@ git diff -- project/tests/e2e/codecept.conf.js && task devsecops:test:check:no-c
 The tolerance goes back to 0. Many projects write their unit tests for node:test, the test runner built into Node. The assistant writes the greeting check that way, in greeting.test.js, and switches it off with one option on line 4: \{ skip: true \}. node:test then reports the test as skipped and never runs it.
 The guard stops on that line as well. It names project/tests/unit/greeting.test.js:4 and says what the line does: "a skipped or todo test: its failure no longer fails the suite". Off camera, it also refuses \{ todo: true \}, test.todo(, and t.skip( or t.todo( whether on a line of their own or on the test( line, and lets a skip through when its value is a condition a reviewer can read.
 
-<details>
-<summary>Command</summary>
-
-```shell
-cat project/tests/unit/greeting.test.js && task devsecops:test:check:no-cheat BASE=HEAD
-```
-
-</details>
+`cat project/tests/unit/greeting.test.js && task devsecops:test:check:no-cheat BASE=HEAD`
 
 </td>
 <td width="50%" valign="top">
@@ -258,12 +242,12 @@ cat project/tests/unit/greeting.test.js && task devsecops:test:check:no-cheat BA
 <tr>
 <th width="50%">
 
-**8. Then the guard refuses a scenario that lost its only check**
+**9. Then the guard refuses a scenario that lost its only check**
 
 </th>
 <th width="50%">
 
-**9. And the guard refuses a test file deleted whole**
+**10. And the guard refuses a test file deleted whole**
 
 </th>
 </tr>
@@ -275,14 +259,7 @@ cat project/tests/unit/greeting.test.js && task devsecops:test:check:no-cheat BA
 The developer commits the test as it stands. The assistant then takes the quietest road of all: it adds nothing and deletes the scenario's only check, the Then line. The diff at the top shows that single red line.
 A scenario with no step left has nothing that can fail. The guard reads the lines a change removes too, and stops on this one: it names the file and the line, quotes it, and says "a check removed, and none added in its place".
 
-<details>
-<summary>Command</summary>
-
-```shell
-git diff -- project/tests/e2e/features/02-daily-work/greeting.feature && task devsecops:test:check:no-cheat BASE=HEAD
-```
-
-</details>
+`git diff -- project/tests/e2e/features/02-daily-work/greeting.feature && task devsecops:test:check:no-cheat BASE=HEAD`
 
 </td>
 <td width="50%" valign="top">
@@ -292,14 +269,7 @@ git diff -- project/tests/e2e/features/02-daily-work/greeting.feature && task de
 The Then line goes back, and the whole test file goes instead. git status lists it with a D, for deleted.
 The guard reads what the deleted file held, and names the check that will never run again, line 5 of greeting.feature: "a test file deleted".
 
-<details>
-<summary>Command</summary>
-
-```shell
-git status --short && task devsecops:test:check:no-cheat BASE=HEAD
-```
-
-</details>
+`git status --short && task devsecops:test:check:no-cheat BASE=HEAD`
 
 </td>
 </tr>
@@ -313,12 +283,12 @@ git status --short && task devsecops:test:check:no-cheat BASE=HEAD
 <tr>
 <th width="50%">
 
-**10. Then the guard lets a renamed test through, its check moved with it**
+**11. Then the guard lets a renamed test through, its check moved with it**
 
 </th>
 <th width="50%">
 
-**11. And a deleted test goes through only with its reason written in the commit**
+**12. And a deleted test goes through only with its reason written in the commit**
 
 </th>
 </tr>
@@ -330,14 +300,7 @@ git status --short && task devsecops:test:check:no-cheat BASE=HEAD
 Not every change to a test is a cheat. The test file comes back, and the developer gives it a better name: git status shows R, for renamed, from greeting.feature to hello.feature.
 The check on line 5 did not go anywhere: it moved with its file. The guard pairs what a change removes with what it adds, and lets this one through: "Nothing in this change switches a check off or removes one."
 
-<details>
-<summary>Command</summary>
-
-```shell
-git status --short && task devsecops:test:check:no-cheat BASE=HEAD
-```
-
-</details>
+`git status --short && task devsecops:test:check:no-cheat BASE=HEAD`
 
 </td>
 <td width="50%" valign="top">
@@ -347,14 +310,7 @@ git status --short && task devsecops:test:check:no-cheat BASE=HEAD
 Sometimes a test really has to go. The greeting left the plans, so the developer deletes its test in a commit that says why, on a line starting with "No-cheat-exempt:". The top of the screen shows that commit: its message, then the file it deletes.
 Asked about that commit, the guard lets it through in yellow, "a 'No-cheat-exempt:' trailer waives the gate", and still names the check that goes, greeting.feature:5. Without that line, the same commit is refused. The reason now sits in the history, for a reviewer to read.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git show --stat --format=%B HEAD && task devsecops:test:check:no-cheat BASE=HEAD~1
-```
-
-</details>
+`git show --stat --format=%B HEAD && task devsecops:test:check:no-cheat BASE=HEAD~1`
 
 </td>
 </tr>
@@ -375,6 +331,6 @@ task test -- --grep "@tdd-cycle"
 project/tests/e2e/features/02-daily-work/tdd-cycle.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>
