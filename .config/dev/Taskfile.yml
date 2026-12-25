@@ -30,7 +30,9 @@ tasks:
     cmds:
       - cmd: echo "🔄 Starting development environment initialisation"
         silent: true
+      # No commitlint here: the tasks that check a message install it themselves.
       - task: setup-environment
+        vars: { TASK_DEV_COMMITLINT_ENABLED: "false" }
       - task: setup-git-security
       - task: setup-permissions
       - task: setup-ssh
@@ -59,7 +61,7 @@ tasks:
       - .config/uv/install.sh
       - .config/docker/install.sh
       - .config/node/install.sh
-      - task: :commitlint:install
+      - task: commitlint
       - .config/pipx/install.sh
       - .config/go/install.sh
       - .config/glab/install.sh
@@ -80,6 +82,13 @@ tasks:
       - task: :devsecops:test:teardown:infrastructure
       - cmd: echo "🎉 Development environment reset completed successfully"
         silent: true
+
+  commitlint:
+    internal: true
+    status:
+      - test "{{.TASK_DEV_COMMITLINT_ENABLED}}" = "false"
+    cmds:
+      - task: :commitlint:install
 
   docker-ce:
     internal: true
