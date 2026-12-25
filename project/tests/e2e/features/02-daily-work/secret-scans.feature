@@ -49,14 +49,19 @@ Feature: the framework guards what reaches the repository: clean commits and no 
     # Note: The branch scan finds the committed line, line 1, in the commit that added it, and hides its value the same way.
     # Copy: task betterleaks:scan-branch
     And branch scans block the secret and redact its value in both modes
+    # Chapter: A key found here stays here
+    # Note: Betterleaks 2 can send a key it finds to the service the key belongs to, to learn whether it still works. The scans never ask for that. A made-up GitHub token is staged in each project.
+    # Note: Both scans block the token, name the rule github-pat and print "REDACTED". Neither prints the analysis betterleaks adds once it has asked GitHub.
+    # Copy: task betterleaks:protect
+    Then a staged GitHub token is blocked in both modes without being sent to GitHub
     # Chapter: A broken scanner is never read as a secret
     # Note: The staged scan is pointed at a config file that does not exist, so betterleaks stops before reading anything. The Docker project runs the image tagged with the version in .config/betterleaks/version, never "latest".
     # Note: Both scans print the scanner's own error, then "Betterleaks could not run (exit code 1): nothing was scanned.", and never claim a secret.
     # Copy: TASK_BETTERLEAKS_CONFIG=.config/betterleaks/missing.toml task betterleaks:protect
     Then a staged scan that cannot run says so in both modes, never that it found a secret
 
-  # betterleaks dir, the scanner behind task betterleaks:scan-full and the
-  # MegaLinter run, reads every file of the working tree, git-ignored ones
+  # betterleaks fs, the scanner behind task betterleaks:scan-full, and the
+  # MegaLinter run read every file of the working tree, git-ignored ones
   # included. A library a package manager fetched is read like the project's
   # own code, unless the allowlist of .config/betterleaks/config.toml skips its
   # folder (issue #228). The project keeps the default answers, so the scan
@@ -70,7 +75,7 @@ Feature: the framework guards what reaches the repository: clean commits and no 
     # Note: The same line under vendor/ is not reported: "leaks found: 1".
     # Copy: task betterleaks:scan-full
     When the developer runs the full secret scan, it blocks src/mailer.php and skips vendor/
-    # Note: The file every scan of the project reads. Its allowlist, the list of paths the scan skips, names '''(^|/)vendor/''' with the other folders that hold no code of the project's own.
+    # Note: The file every scan of the project reads. Its allowlist, the list of paths the scan skips, names "(^|/)vendor/" with the other folders that hold no code of the project's own.
     # Note: Above [extend], it says how a project adds paths of its own: copy this file whole, then point TASK_BETTERLEAKS_CONFIG and REPOSITORY_BETTERLEAKS_CONFIG_FILE at the copy. It also says "Never point `[extend] path` at this file": MegaLinter already wraps this file, betterleaks follows two extends at most, and the MegaLinter scan would load no rule and pass.
     # Copy: cat .config/betterleaks/config.toml
     Then the scan's config lists vendor/ and tells a project allowlist to stand on its own, never to extend it

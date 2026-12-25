@@ -21,7 +21,7 @@ function fixture () {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'betterleaks-copy-'))
   fs.chmodSync(dir, 0o755)
   fs.mkdirSync(path.join(dir, '.config/betterleaks'), { recursive: true })
-  for (const name of ['Taskfile.yml', 'config.toml']) {
+  for (const name of ['Taskfile.yml', 'config.toml', 'version']) {
     fs.copyFileSync(path.join(source, '.config/betterleaks', name), path.join(dir, '.config/betterleaks', name))
   }
   fs.writeFileSync(path.join(dir, 'Taskfile.yml'), 'version: "3"\nincludes:\n  betterleaks: .config/betterleaks/Taskfile.yml\n')

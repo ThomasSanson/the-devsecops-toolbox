@@ -37,11 +37,13 @@ After(() => {
 })
 
 // The image the Docker mode runs: tagged with the version the binary mode
-// installs (issue #409), never "latest", which moved to Betterleaks 2 and its
-// different command line.
+// installs (issue #409), never "latest".
+function scannerVersion (dir) {
+  return fs.readFileSync(path.join(dir, '.config/betterleaks/version'), 'utf8').trim()
+}
+
 function scannerImage (dir) {
-  const version = fs.readFileSync(path.join(dir, '.config/betterleaks/version'), 'utf8').trim()
-  return `ghcr.io/betterleaks/betterleaks:v${version}`
+  return `ghcr.io/betterleaks/betterleaks:v${scannerVersion(dir)}`
 }
 
 function git (project, ...args) {
@@ -281,6 +283,10 @@ storyboardStep(Then, 'full, staged and branch scans pass on ordinary work in bot
       if (result.exit !== 0 || !result.raw.includes('No secrets detected')) {
         throw new Error(`Clean scan must pass: ${result.project.mode}/${scope}`)
       }
+      const version = scannerVersion(result.project.dir)
+      if (!version.startsWith('2.') || !stripAnsiEscapeSequences(result.raw).includes(`betterleaks ${version}`)) {
+        throw new Error(`Both modes must run the pinned betterleaks 2: ${result.project.mode}/${scope} pins ${version}`)
+      }
     })
   }
   await frame('clean-scans', Object.keys(TASKS), results)
@@ -335,9 +341,42 @@ storyboardStep(Then, 'a staged scan that cannot run says so in both modes, never
   })))
 })
 
+// Betterleaks 2 can send a key it finds to the service the key belongs to, to
+// learn whether it still works (issue #430). It then prints an analysis of the
+// key, and "validation complete". A GitHub token is one of the keys it knows
+// how to check. Built from pieces, so this file holds no such token.
+const GITHUB_TOKEN = ['ghp', '_', 'x7Kq2Vb9', 'Lm4Rt8Wz', 'Yc3Nd6Pf', 'Hj5Gs1Qa', 'Ue0T'].join('')
+
+storyboardStep(Then, 'a staged GitHub token is blocked in both modes without being sent to GitHub', async () => {
+  const results = projects.map(project => {
+    git(project, 'commit', '--quiet', '--no-verify', '-m', 'test: commit the staged password')
+    fs.writeFileSync(path.join(project.dir, 'src/github.js'), `const token = "${GITHUB_TOKEN}";\n`)
+    git(project, 'add', 'src/github.js')
+    return runTask(project, 'betterleaks:protect')
+  })
+  const failures = []
+  results.forEach(result => {
+    saveOutput('staged', 'github', result)
+    const output = stripAnsiEscapeSequences(result.raw)
+    const checks = [
+      [result.exit !== 0, 'must fail'],
+      [output.includes('github-pat'), 'must name the rule'],
+      [/leaks found: 1\b/.test(output), 'must read the staged file only'],
+      [!result.raw.includes(GITHUB_TOKEN), 'must redact the token'],
+      [!/validation complete|analysis:/.test(output), 'must not check the token with GitHub']
+    ]
+    checks.forEach(([ok, message]) => { if (!ok) failures.push(`${result.project.mode}/staged: ${message}`) })
+  })
+  if (failures.length) throw new Error(failures.join('\n'))
+  await terminalOutputFrame(I, 'staged-github', projects.map(project => ({
+    title: TITLES[project.mode],
+    text: `$ task betterleaks:protect\n${display(results.find(r => r.project === project))}`
+  })))
+})
+
 // @vendor-allowlist — one project with the default answers, so the Docker
 // scanner: the same made-up password in the project's own code and in a
-// library a package manager put under vendor/. betterleaks dir reads both, so
+// library a package manager put under vendor/. betterleaks fs reads both, so
 // only the allowlist of .config/betterleaks/config.toml tells them apart.
 const OWN_FILE = 'src/mailer.php'
 const VENDOR_FILE = 'vendor/acme/mailer/tests/config.php'
@@ -376,9 +415,9 @@ storyboardStep(When, 'the developer runs the full secret scan, it blocks src/mai
 
 storyboardStep(Then, 'the scan\'s config lists vendor/ and tells a project allowlist to stand on its own, never to extend it', async () => {
   const config = fs.readFileSync(path.join(projects[0].dir, BETTERLEAKS_CONFIG), 'utf8')
-  const allowlist = config.slice(config.indexOf('paths = ['))
+  const allowlist = config.slice(config.indexOf('prefilter ='), config.indexOf('[extend]\n'))
   const failures = [
-    [/^\s*'''\(\^\|\/\)vendor\/''',?$/m.test(allowlist), 'the allowlist must name vendor/'],
+    [/^\s*"\(\^\|\/\)vendor\/",?$/m.test(allowlist), 'the allowlist must name vendor/'],
     [config.includes('Never point `[extend] path` at this file'), 'must forbid extending this file'],
     [/TASK_BETTERLEAKS_CONFIG\b/.test(config) && config.includes('REPOSITORY_BETTERLEAKS_CONFIG_FILE'), 'must name both settings a copy is pointed with']
   ].filter(([ok]) => !ok).map(([, message]) => `${BETTERLEAKS_CONFIG}: ${message}`)
