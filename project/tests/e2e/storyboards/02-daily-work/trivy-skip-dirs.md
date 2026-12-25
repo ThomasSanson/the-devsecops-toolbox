@@ -5,7 +5,7 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 3 steps · 3 frames
+> 4 steps · 4 frames
 
 **On this page**
 
@@ -70,7 +70,7 @@ trivy fs --quiet --scanners vuln --config .config/trivy/config.yml --format json
 </th>
 <th width="50%">
 
-
+**4. And Trivy reports the project's own Dockerfile for the faults the toolbox accepts in its own files only**
 
 </th>
 </tr>
@@ -94,7 +94,19 @@ cat .config/trivy/config.yml
 </td>
 <td width="50%" valign="top">
 
+[![And Trivy reports the project's own Dockerfile for the faults the toolbox accepts in its own files only](../../screenshots/base/02-daily-work/trivy-skip-dirs/trivy-own-dockerfile.webp)](../../screenshots/base/02-daily-work/trivy-skip-dirs/trivy-own-dockerfile.webp)
 
+The developer adds a Dockerfile with three faults: the latest tag, no USER line, so it runs as root, and no HEALTHCHECK. The toolbox accepts these faults in two Dockerfiles of its own, .config/kaniko/Dockerfile and .config/codeceptjs/Dockerfile.
+Trivy reports the three faults of project/web/Dockerfile and nothing else: what trivyignore.yml accepts counts for the files it names.
+
+<details>
+<summary>Command</summary>
+
+```shell
+trivy fs --quiet --scanners misconfig --skip-check-update --config .config/trivy/config.yml --format json --output /tmp/trivy.json . && jq -r '.Results[] | .Target as $file | .Misconfigurations[]? | "\($file) \(.ID) \(.Title)"' /tmp/trivy.json
+```
+
+</details>
 
 </td>
 </tr>
