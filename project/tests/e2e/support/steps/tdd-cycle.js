@@ -548,6 +548,15 @@ storyboardStep(Then, 'a deleted page reference makes the page check fail too, an
   baselineMode.restoreReferences()
 })
 
+storyboardStep(Then, 'a story whose two pictures differ runs to its end and names them both', async () => {
+  // The verdict first, the picture after: an engine that stops at the first
+  // picture fails here, on what it said.
+  const run = execSync(baselineMode.picturesLine, { cwd: baselineMode.ROOT, env: baselineEnv(), shell: '/bin/bash', encoding: 'utf8' })
+  baselineMode.assertPictures(stripAnsiEscapeSequences(run))
+  const screen = await card('baseline-mode-two-pictures', baselineMode.picturesLine)
+  baselineMode.assertPictures(screen)
+})
+
 storyboardStep(When, 'the flag is exactly 1 on the developer\'s machine, both references are rewritten with the captured pixels', async () => {
   await baselineCard('baseline-mode-one', 'TASK_E2E_UPDATE_BASELINES=1', '1', false)
 })

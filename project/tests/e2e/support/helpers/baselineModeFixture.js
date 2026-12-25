@@ -2,7 +2,7 @@
  * @baseline-mode fixture: a throwaway git copy of the framework whose only
  * feature compares one page with its committed reference, through both visual
  * helpers of the suite (the storyboard's assertOrUpdateBaseline and
- * pageVisual's assertPageVisualMatch). The references are captured blue; the
+ * pageVisual's assertPageVisualMatch), then tells a story of two pictures. The references are captured blue; the
  * page the nested run captures is orange on its right half.
  *
  * The cards type their lines in a real terminal (tdd-cycle.js); the functions
@@ -13,7 +13,7 @@ const fs = require('fs')
 const path = require('path')
 const { execSync } = require('child_process')
 const { copyFrameworkWithEngine } = require('./frameworkCopy')
-const { convertBaselinesToWebp } = require('../../../../../.config/codeceptjs/storyboard')
+const { convertBaselinesToWebp, captureElementFrame } = require('../../../../../.config/codeceptjs/storyboard')
 
 const ROOT = '/tmp/e2e-baseline-mode'
 const GIT_CONFIG = `${ROOT}.gitconfig`
@@ -40,20 +40,46 @@ Feature: Comparing the captured pixels
       | helper     |
       | storyboard |
       | page       |
+
+  @two-pictures
+  Scenario: two pictures of one story differ from their references
+    Given the page under test is open
+    When its right half is looked at alone
+    Then its title still reads as before
 `
 
-const PROBE_STEPS = `/* global inject Then */
+// The pictures of that story: the whole page, then its right half alone.
+const PICTURES = { 'whole-page': '#fixture', 'right-half': '#fixture > div > div:last-child' }
+
+const PROBE_STEPS = `/* global inject Given When Then */
 const fs = require('fs')
 const path = require('path')
-const { assertOrUpdateBaseline } = require('../../../../../.config/codeceptjs/storyboard')
+const { addStoryboardFrame, assertOrUpdateBaseline, captureElementFrame, storyboardStep } = require('../../../../../.config/codeceptjs/storyboard')
 const { assertPageVisualMatch } = require('../helpers/pageVisual')
 const { I } = inject()
 
-Then('the {word} helper compares the captured page with its reference', async (helper) => {
+const openPage = () => {
   const html = fs.readFileSync(path.join(__dirname, '../../baseline-probe.html'), 'utf8')
-  await I.usePlaywrightTo('show the page under test', async ({ page }) => {
+  return I.usePlaywrightTo('show the page under test', async ({ page }) => {
     await page.setContent(html)
   })
+}
+
+storyboardStep(Given, 'the page under test is open', async () => {
+  await openPage()
+  await addStoryboardFrame(I, await captureElementFrame(I, 'whole-page', '${PICTURES['whole-page']}'))
+})
+
+storyboardStep(When, 'its right half is looked at alone', async () => {
+  await addStoryboardFrame(I, await captureElementFrame(I, 'right-half', '${PICTURES['right-half']}'))
+})
+
+Then('its title still reads as before', async () => {
+  await I.see('A deliberate pixel change', 'h1')
+})
+
+Then('the {word} helper compares the captured page with its reference', async (helper) => {
+  await openPage()
   const name = 'baseline-probe/' + helper
   if (helper === 'page') {
     await assertPageVisualMatch(I, name)
@@ -66,6 +92,8 @@ Then('the {word} helper compares the captured page with its reference', async (h
 
 const reference = (helper) => path.join(ROOT, E2E, 'screenshots/base/baseline-probe', helper + '.webp')
 const actual = (helper) => path.join(ROOT, E2E, '_output/baseline-probe', helper + '.webp')
+
+const picture = (name) => path.join(ROOT, E2E, 'screenshots/base/two-pictures', name + '.webp')
 
 // The line of every card, the same for each value so the cards compare: what
 // the task hands to the test container, the run and its exit code (only the
@@ -89,6 +117,14 @@ async function prepareBaselineFixture (I, env) {
   // The references: the same page, blue on both halves, captured at the size
   // the nested run captures (the suite's 1024x768 window).
   await I.resizeWindow(1024, 768)
+  await I.usePlaywrightTo('show the page before its change', async ({ page }) => {
+    await page.setContent(BLUE)
+  })
+  for (const [name, selector] of Object.entries(PICTURES)) {
+    const blue = await captureElementFrame(I, name, selector)
+    fs.mkdirSync(path.dirname(picture(name)), { recursive: true })
+    fs.copyFileSync(blue, picture(name))
+  }
   await I.usePlaywrightTo('capture the reference and show the changed page', async ({ page }) => {
     await page.setContent(BLUE)
     const blue = await page.screenshot()
@@ -159,6 +195,22 @@ function assertMissing (screen, helper) {
   assert.equal(status, `D ${missing(helper)}`, `git must see the deleted reference and nothing else:\n${status}`)
 }
 
+// The story whose two pictures differ, run once.
+const picturesLine = `codeceptjs run --features --config ${E2E}/codecept.conf.js --grep @two-pictures 2>&1 | grep -E "mismatch|pictures? differ|storyboard frame|passed"; ` +
+  `echo "exit code \${PIPESTATUS[0]}"; git status --short ${E2E}/screenshots`
+
+// One run must name every picture that differs, and leave a diff of each.
+function assertPictures (screen) {
+  assert.ok(screen.includes('FAIL  | 0 passed, 1 failed') && screen.includes('exit code 1'), `The story must fail:\n${screen}`)
+  for (const name of Object.keys(PICTURES)) {
+    assert.ok(screen.includes(`two-pictures/${name}.webp`), `One run must name the picture ${name}:\n${screen}`)
+    assert.ok(fs.existsSync(path.join(ROOT, E2E, `screenshots/diff/two-pictures/Diff_${name}.webp`)), `One run must leave a diff of the picture ${name}:\n${screen}`)
+  }
+  assert.ok(screen.includes('every sentence ran'), `The story must run to its last sentence:\n${screen}`)
+  const status = execSync(`git status --short ${E2E}/screenshots`, { cwd: ROOT, env: { ...process.env, GIT_CONFIG_GLOBAL: GIT_CONFIG }, encoding: 'utf8' }).trim()
+  assert.equal(status, '', `git must see no change in the references:\n${status}`)
+}
+
 function restoreReferences () {
   execSync(`git checkout -- ${E2E}/screenshots`, { cwd: ROOT, env: { ...process.env, GIT_CONFIG_GLOBAL: GIT_CONFIG } })
 }
@@ -174,4 +226,4 @@ function removeBaselineFixture () {
   fs.rmSync(GIT_CONFIG, { force: true })
 }
 
-module.exports = { ROOT, GIT_CONFIG, E2E, HELPERS, BRANCH, COMMIT, caseLine, missingLine, prepareBaselineFixture, assertCase, assertMissing, restoreReferences, commitRewrittenReferences, reference, removeBaselineFixture }
+module.exports = { ROOT, GIT_CONFIG, E2E, HELPERS, BRANCH, COMMIT, caseLine, missingLine, picturesLine, prepareBaselineFixture, assertCase, assertMissing, assertPictures, restoreReferences, commitRewrittenReferences, reference, removeBaselineFixture }

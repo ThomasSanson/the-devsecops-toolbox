@@ -117,6 +117,10 @@ Feature: The toolbox checks the test really failed first, instead of taking anyo
     # Note: git status lists the deleted page reference and nothing else: the page check no longer saves a screenshot of the window in its place. The reference is put back before the next card.
     # Copy: rm project/tests/e2e/screenshots/base/baseline-probe/page.webp; codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @baseline-probe | grep -E "No baseline|mismatch|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
     And a deleted page reference makes the page check fail too, and no check writes a new one
+    # Note: Now a story of three sentences on the same page. The first one takes a picture of the whole page, the second one of its right half alone, and the orange box is on both. The third one only reads the title.
+    # Note: One run is enough to know everything: the story goes on after the first picture, reaches its last sentence, then fails with the exit code 1 and names the two pictures, each with the share of its pixels that differ.
+    # Copy: codeceptjs run --features --config project/tests/e2e/codecept.conf.js --grep @two-pictures 2>&1 | grep -E "mismatch|pictures? differ|storyboard frame|passed"; echo "exit code ${PIPESTATUS[0]}"; git status --short project/tests/e2e/screenshots
+    And a story whose two pictures differ runs to its end and names them both
     # Chapter: A developer rewrites the references, a reviewer accepts them
     # Note: Same line on the developer's machine, with the flag set to 1. The task hands the flag over, and both checks pass: each one wrote the captured page over its reference.
     # Note: git status now lists the two references as modified. Nothing is accepted yet: someone still has to look at them.
