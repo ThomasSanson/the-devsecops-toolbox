@@ -591,7 +591,7 @@ storyboardStep(When, 'the developer adds a PHP part and Renovate runs, the ramse
   fs.mkdirSync(path.dirname(path.join(story.projectDir, PHP_PART.manifest)), { recursive: true })
   // The fixture lock has a name of its own: under composer.lock, the scans of
   // this repository would count its packages as the toolbox's.
-  for (const [fixture, file] of [['composer.json', PHP_PART.manifest], ['composer.lock.json', PHP_PART.lock]]) {
+  for (const [fixture, file] of [['composer.json', PHP_PART.manifest], ['composer.fixture.lock', PHP_PART.lock]]) {
     fs.copyFileSync(path.join(REPO, PHP_PART.fixture, fixture), path.join(story.projectDir, file))
   }
   git(story.projectDir, 'add', 'project/php')
