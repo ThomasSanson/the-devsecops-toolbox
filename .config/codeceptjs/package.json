@@ -24,7 +24,7 @@
     "css-what": "^8.1.0",
     "uuid": "^14.0.0",
     "joi": "^18.2.1",
-    "diff": "^9.0.0",
+    "diff": "^10.0.0",
     "serialize-javascript": "^7.0.5",
     "sprintf-js": "npm:extsprintf@1.4.1",
     "undici": "^8.0.0",
