@@ -167,9 +167,10 @@ storyboardStep(Given, 'a developer writes the test for a greeting the toolbox ca
   tdd.run = `${features} ${engineCommand(FIXTURE, tdd.env, { args: `--grep ${TAG}` })}`
   tdd.typo = `${features} ${engineCommand(FIXTURE, tdd.env, { args: `--grep ${TYPO}` })}`
 
-  // Tall: the real failure prints its report twice (the worker's, then the
-  // run's), and the card holds the whole run.
-  tdd.closeTerminal = await openLocalTerminal(I, { cwd: FIXTURE, env: tdd.env, port: 7690, height: 1500 })
+  // Tall: a failure prints its report twice (the worker's, then the run's),
+  // and the card holds the whole run. The missing reference is the longest: its
+  // step file is on the card too.
+  tdd.closeTerminal = await openLocalTerminal(I, { cwd: FIXTURE, env: tdd.env, port: 7690, height: 2000 })
   const screen = await card('the-test-comes-first', 'git add -N . && git diff', DIFF_MASKS)
   for (const said of ["const { greeting } = require('../helpers/greeting')", "+      './support/steps/greeting.js',", '+  @greeting']) {
     assert.ok(screen.includes(said), `Expected the diff to show ${said}:\n${screen}`)
