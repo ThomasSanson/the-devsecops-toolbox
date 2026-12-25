@@ -42,7 +42,7 @@ const { freshGet } = require('../helpers/http')
 const { PROJECT_DIR, setupManualUpdateTerminal, teardownJourneyTerminal } = require('../helpers/journeyContainer')
 const { prepareConflictTemplate, prepareAgentsMoveTemplate, prepareOldCopierTemplate, removeRendered, OLD_WORKFLOWS, AGENTS_MOVE_RELEASE_LINE, OLD_COPIER_RELEASE, COPIER_RUN_MASKS } = require('../helpers/copierRender')
 const { openTerminal, terminalCard } = require('../terminal/capture')
-const { gitlabUrl, gitlabFrame, unfoldFileTree, inNewTab } = require('../helpers/gitlabCard')
+const { gitlabUrl, gitlabFrame, settlePage, unfoldFileTree, inNewTab } = require('../helpers/gitlabCard')
 const { storyboardStep } = require('../../../../../.config/codeceptjs/storyboard')
 
 const CI_FILE = '.gitlab-ci.yml'
@@ -368,13 +368,12 @@ async function keepFirstPanelMeasure () {
 }
 
 async function giveFirstPanelMeasureLast () {
-  const { before, after } = await I.executeScript((selector) => {
-    const height = () => parseFloat(document.querySelector(selector).style.height)
-    if (!window.__e2eFirstMeasure) return {}
-    const before = height()
-    window.__e2eFirstMeasure()
-    return new Promise(resolve => setTimeout(() => resolve({ before, after: height() }), 500))
-  }, FILES_PANEL)
+  const panelHeight = () => I.executeScript((selector) => parseFloat(document.querySelector(selector).style.height), FILES_PANEL)
+  await settlePage(I)
+  const before = await panelHeight()
+  await I.executeScript(() => window.__e2eFirstMeasure())
+  await settlePage(I)
+  const after = await panelHeight()
   if (!(after < before)) throw new Error(`Expected GitLab's first measurement to cut the Files panel short, its height went from ${before} to ${after}`)
 }
 
