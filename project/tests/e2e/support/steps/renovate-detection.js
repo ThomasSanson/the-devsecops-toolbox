@@ -589,8 +589,10 @@ storyboardStep(Then, 'the project dependencies merge request moves toml and nose
 storyboardStep(When, 'the developer adds a PHP part and Renovate runs, the ramsey/uuid update moves composer.json and composer.lock together', async () => {
   const { projectName, token, headers } = story.project
   fs.mkdirSync(path.dirname(path.join(story.projectDir, PHP_PART.manifest)), { recursive: true })
-  for (const file of [PHP_PART.manifest, PHP_PART.lock]) {
-    fs.copyFileSync(path.join(REPO, PHP_PART.fixture, path.basename(file)), path.join(story.projectDir, file))
+  // The fixture lock has a name of its own: under composer.lock, the scans of
+  // this repository would count its packages as the toolbox's.
+  for (const [fixture, file] of [['composer.json', PHP_PART.manifest], ['composer.lock.json', PHP_PART.lock]]) {
+    fs.copyFileSync(path.join(REPO, PHP_PART.fixture, fixture), path.join(story.projectDir, file))
   }
   git(story.projectDir, 'add', 'project/php')
   git(story.projectDir, 'commit', '--quiet', '--no-verify', '-m', 'feat: add a PHP part')
