@@ -107,12 +107,12 @@ PUBLICATION_ON="${PUBLICATION_ON:-release}"
 SCAN_MODE="${TASK_PUBLICATION_SCAN:-$(dotenv_value TASK_PUBLICATION_SCAN)}"
 SCAN_MODE="${SCAN_MODE:-required}"
 # The version every other scan of the framework uses (issue #409), never
-# "latest": Betterleaks 2 reads neither these flags nor this config.
+# "latest", whose flags and config can change under us.
 SCAN_VERSION=""
 if [ -r .config/betterleaks/version ]; then
   SCAN_VERSION="$(tr -d '[:space:]' <.config/betterleaks/version)"
 fi
-SCAN_IMAGE="${TASK_PUBLICATION_SCAN_IMAGE:-ghcr.io/betterleaks/betterleaks:v${SCAN_VERSION:-1.8.1}}"
+SCAN_IMAGE="${TASK_PUBLICATION_SCAN_IMAGE:-ghcr.io/betterleaks/betterleaks:v${SCAN_VERSION:-2.0.3}}"
 SCAN_CONFIG="${TASK_PUBLICATION_SCAN_CONFIG:-.config/betterleaks/config.toml}"
 # betterleaks exits 1 on an error, and by default on a finding too. A finding
 # gets a code of its own, so a scanner that broke is never read as a secret.
@@ -456,21 +456,22 @@ scan_snapshot() {
   export_snapshot "${_snap}" || refuse "Could not export every published file; the snapshot was not scanned."
 
   # Scanned from INSIDE the snapshot, as ".", so every path the scanner tests is
-  # the path that file has in the repository. It matters: a project allowlist
-  # naming `tmp/` (a real one does) would otherwise match the whole snapshot,
+  # the path that file has in the repository, after "./". It matters: a project config
+  # skipping `tmp/` (a real one does) would otherwise match the whole snapshot,
   # since a temporary directory lives under /tmp — and a scan that skips
   # everything reports no secret at all.
-  # -v so the report names the file and the line: a verdict nobody can act on is
-  # not a verdict. --redact so it does not print the secret itself: everyone who
-  # can read the job log would read it there.
+  # The report names the file and the line: a verdict nobody can act on is not a
+  # verdict. --redact so it does not print the secret itself: everyone who can
+  # read the job log would read it there. Never -v: betterleaks would send each
+  # key it finds to the service the key belongs to (issue #430).
   if command -v betterleaks >/dev/null 2>&1; then
     _cfg=""
     [ -f "${SCAN_CONFIG}" ] && _cfg="$(cd "$(dirname "${SCAN_CONFIG}")" && pwd)/$(basename "${SCAN_CONFIG}")"
     _rc=0
     if [ -n "${_cfg}" ]; then
-      (cd "${_snap}" && betterleaks dir . --config="${_cfg}" --redact="${SCAN_REDACT}" --exit-code="${SCAN_FOUND_EXIT}" -v) >"${WORK}/scan.log" 2>&1 || _rc=$?
+      (cd "${_snap}" && betterleaks fs . --config="${_cfg}" --redact="${SCAN_REDACT}" --exit-code="${SCAN_FOUND_EXIT}") >"${WORK}/scan.log" 2>&1 || _rc=$?
     else
-      (cd "${_snap}" && betterleaks dir . --redact="${SCAN_REDACT}" --exit-code="${SCAN_FOUND_EXIT}" -v) >"${WORK}/scan.log" 2>&1 || _rc=$?
+      (cd "${_snap}" && betterleaks fs . --redact="${SCAN_REDACT}" --exit-code="${SCAN_FOUND_EXIT}") >"${WORK}/scan.log" 2>&1 || _rc=$?
     fi
     scan_answer "${_rc}"
     return
@@ -501,8 +502,8 @@ scan_snapshot() {
     # One stream, merged inside the container: docker carries stdout and stderr
     # apart, and the report could arrive with its summary above its findings.
     _rc=0
-    docker exec -w /snapshot "${_name}" sh -c 'exec betterleaks dir . "$@" 2>&1' sh "$@" \
-      --redact="${SCAN_REDACT}" --exit-code="${SCAN_FOUND_EXIT}" -v >"${WORK}/scan.log" 2>&1 || _rc=$?
+    docker exec -w /snapshot "${_name}" sh -c 'exec betterleaks fs . "$@" 2>&1' sh "$@" \
+      --redact="${SCAN_REDACT}" --exit-code="${SCAN_FOUND_EXIT}" >"${WORK}/scan.log" 2>&1 || _rc=$?
     docker rm -f "${_name}" >/dev/null 2>&1 || true
     scan_answer "${_rc}"
     return

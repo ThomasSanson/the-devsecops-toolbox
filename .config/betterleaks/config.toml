@@ -1,5 +1,41 @@
 title = "Betterleaks Configuration"
 
+# This file keeps to what betterleaks 1.7 and 2 both read: MegaLinter still runs
+# 1.7 on it. Version 2 refuses [allowlist], secretGroup and entropy.
+
+# The files no scan reads. A regular expression per line, tested on the file's
+# path; a backslash is written twice. Start a folder with (^|/), never ^ alone:
+# a scan writes the same file ./tmp/a or /path/tmp/a.
+prefilter = '''
+matchesAny(attributes["path"], [
+  // Git's own files: the branch scan reads the history.
+  "(^|/)\\.git/",
+  // Encrypted at rest (Sealed Secrets): safe to commit.
+  ".*/sealed-secrets\\.yaml",
+  // Placeholder env files ONLY (no real values). A real `.env`, `.env.dist`,
+  // `.env.dev` or `secrets.yaml` is exactly where a live secret lands, so the
+  // scanner must read those (see issue #182). Never widen this to every .env.
+  "(^|/)\\.env\\.example$",
+  "(^|/)\\.env\\.template$",
+  // Build/cache/vendor trees: no first-party source to scan.
+  "(^|/)\\.cache/",
+  "(^|/)tmp/",
+  // Test-run artifacts (install logs, diagnostics, screenshots): throwaway
+  // tokens from the disposable GitLab the suite boots, in untracked files.
+  "(^|/)_output/",
+  "(^|/)\\.diagnostics/",
+  "(^|/)megalinter-reports/",
+  "(^|/)node_modules/",
+  "(^|/)vendor/",
+  "(^|/)venv/",
+  // The publication story plants fake credentials on purpose: its whole point is
+  // that the scan catches them before they become public. The file that CARRIES
+  // the fixture is skipped here, never the value, because the value has to stay
+  // detectable for the story to prove anything.
+  "(^|/)project/tests/e2e/support/steps/source-publication\\.js$"
+])
+'''
+
 # Extend the default configuration
 #
 # Never point `[extend] path` at this file. MegaLinter already wraps it in a
@@ -22,35 +58,5 @@ useDefault = true
 id = "bearer-token-hardcoded"
 description = "A token written into an HTTP Authorization header"
 regex = '''(?i)(?:authorization|bearer)["'\s:=]+(?:bearer\s+)?([a-z0-9\-_.~+/]{20,}=*)'''
-secretGroup = 1
-entropy = 3.5
 keywords = ["bearer", "authorization"]
-
-# Global configuration to ignore specific files
-[allowlist]
-description = "Files to ignore for secrets detection"
-paths = [
-  # Encrypted at rest (Sealed Secrets): safe to commit.
-  '''.*/sealed-secrets\.yaml''',
-  # Placeholder env files ONLY (no real values). A real `.env`, `.env.dist`,
-  # `.env.dev` or `secrets.yaml` is exactly where a live secret lands, so the
-  # scanner must read those (see issue #182). Never widen this back to `.*\.env`.
-  '''(^|/)\.env\.example$''',
-  '''(^|/)\.env\.template$''',
-  # Build/cache/vendor trees: no first-party source to scan.
-  '''(^|/)\.cache/''',
-  '''(^|/)tmp/''',
-  # Test-run artifacts (install logs, diagnostics, screenshots): throwaway
-  # tokens from the disposable GitLab the suite boots, in untracked files.
-  '''(^|/)_output/''',
-  '''(^|/)\.diagnostics/''',
-  '''(^|/)megalinter-reports/''',
-  '''(^|/)node_modules/''',
-  '''(^|/)vendor/''',
-  '''(^|/)venv/''',
-  # The publication story plants fake credentials on purpose: its whole point is
-  # that the scan catches them before they become public. The file that CARRIES
-  # the fixture is skipped here — never the value, because the value has to stay
-  # detectable for the story to prove anything.
-  '''(^|/)project/tests/e2e/support/steps/source-publication\.js$'''
-]
+filter = '''entropy(finding["secret"]) <= 3.5'''

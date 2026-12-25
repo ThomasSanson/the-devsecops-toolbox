@@ -141,7 +141,7 @@ function scanAllBlocked () {
         [result.exit !== 0, 'must fail'],
         [output.includes('Betterleaks detected secrets'), 'must report detection'],
         [output.includes('generic-password'), 'must name the rule'],
-        [/path\s*\.+\s*(?:\/path\/)?src\/service\.js/.test(output), 'must name the file'],
+        [/path\s*\.+\s*(?:\/path\/|\.\/)?src\/service\.js/.test(output), 'must name the file'],
         [new RegExp(`│\\s*${expectedLine}\\s*│`).test(output), 'must name the line'],
         [!result.raw.includes(SECRET), 'must redact the detected value'],
         [result.project.mode !== 'docker' || output.includes(`--entrypoint sleep ${scannerImage(result.project.dir)} `), 'must run the pinned image'],
