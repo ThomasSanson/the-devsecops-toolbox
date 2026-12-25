@@ -54,7 +54,7 @@ const {
   listCommits
 } = require('../helpers/gitlabApi')
 const { freshGet, freshPost, freshPut } = require('../helpers/http')
-const { gitlabUrl, gitlabFrame, jobLogFrame, unfoldFileTree, ciVariablesFrame } = require('../helpers/gitlabCard')
+const { gitlabUrl, gitlabFrame, jobLogFrame, unfoldFileTree, ciVariablesFrame, settlePage } = require('../helpers/gitlabCard')
 const { screenText, maskText, terminalOutputFrame } = require('../helpers/terminalRender')
 const {
   registerScopedRunner,
@@ -594,6 +594,20 @@ function activityShows (text, count = 1) {
     .filter(note => note.textContent.includes(t)).length >= n, [text, count], 30)
 }
 
+// The merged page says the source branch is gone. It reads that once, when it
+// loads, and asks again only five minutes later: waiting on a page that opened
+// too early leads nowhere, only a reload corrects it.
+async function sourceBranchShownDeleted () {
+  const deadline = Date.now() + 60000
+  while (!await I.executeScript(() => document.body.innerText.includes('Deleted the source branch'))) {
+    if (Date.now() > deadline) throw new Error('The merge request page never said "Deleted the source branch"')
+    await I.wait(2)
+    await I.refreshPage()
+    await I.waitForText('Merged by', 60)
+    await settlePage(I)
+  }
+}
+
 // Every merge request card is the same page at the same size, so the two cards
 // of chapter 3 read as before and after: only the name on the thread changes.
 const MR_HEIGHT = 1100
@@ -870,7 +884,12 @@ storyboardStep(When, 'the developer answers the question themselves and merges i
 
   const early = await openPageBeforeBranchCacheExpires()
   await storyFrame('publication-mr-merged', gitlabUrl.mr(global.pubPrivate, global.pubMrIid), {
-    waitText: 'Merged by', height: MR_HEIGHT, prepare: () => activityShows('merged')
+    waitText: 'Merged by',
+    height: MR_HEIGHT,
+    prepare: async () => {
+      await sourceBranchShownDeleted()
+      await activityShows('merged')
+    }
   })
   if (early.count !== 1) throw new Error('The page never asked for cached_widget.json: this card no longer meets the late branch cache')
 })
@@ -900,7 +919,12 @@ storyboardStep(When, 'an owner reopens the question and answers it instead', asy
   // The owner's answer leaves its own "resolved all threads" under the first one.
   await waitSystemNotes(global.pubMrIid, lambdaHeaders(), 'resolved all threads', 2)
   await storyFrame('publication-owner-answered', gitlabUrl.mr(global.pubPrivate, global.pubMrIid), {
-    waitText: 'Merged by', height: MR_HEIGHT, prepare: () => activityShows('resolved all threads', 2)
+    waitText: 'Merged by',
+    height: MR_HEIGHT,
+    prepare: async () => {
+      await sourceBranchShownDeleted()
+      await activityShows('resolved all threads', 2)
+    }
   })
 })
 
