@@ -112,6 +112,9 @@ CI_PATHS="${CI_PATHS:-^(\.config/gitlab/ci/|\.gitlab-ci\.yml(\.jinja)?$)}"
 ONLY="${ONLY:-}"
 
 # category | paths | pattern | what it does, in one sentence | (opt) modified_only
+# | (opt) a word the line must hold, for a rule that reads every source file: the
+# pattern is tried on those lines only. Tried on all of them, the update-mode rule
+# made a 100,000-line import take 11 s instead of 2.
 # The category is read by add_rule and kept nowhere else: a rule the current
 # ONLY does not ask for is never recorded, so the loop below has nothing to
 # filter.
@@ -119,12 +122,14 @@ RULE_PATHS=()
 RULE_RE=()
 RULE_SAYS=()
 RULE_SCOPE=()
+RULE_WORD=()
 add_rule() {
   if [ -n "${ONLY}" ] && [ "${ONLY}" != "$1" ]; then return 0; fi
   RULE_PATHS+=("$2")
   RULE_RE+=("$3")
   RULE_SAYS+=("$4")
   RULE_SCOPE+=("${5:-any}")
+  RULE_WORD+=("${6:-}")
 }
 
 add_rule tests "${TEST_PATHS}" '^[[:space:]]*@(skip|wip)([[:space:]]|$)' \
@@ -163,7 +168,7 @@ UPDATE='TASK_E2E_UPDATE_BASELINES'
 Q="[\"'\`]?"
 add_rule tests '(^|/)(\.env[^/]*|[^/]*\.(ya?ml(\.jinja)?|[cm]?[jt]s|sh))$' \
   "^[[:space:]]*(-[[:space:]]+)?${Q}((export[[:space:]]+)?${UPDATE}=${Q}1${Q}[[:space:]]*\$|(-[[:space:]]+${Q}|export[[:space:]]+)${UPDATE}=${Q}1|${UPDATE}${Q}:[[:space:]]*${Q}1${Q}[[:space:]]*(#.*)?\$|(-[[:space:]]+)?${Q}${UPDATE}${Q}(=|:[[:space:]]*)${Q}[$][{]${UPDATE}:?-1[}]|process\.env\.${UPDATE}[[:space:]]*=[[:space:]]*${Q}1)" \
-  'a picture check that rewrites its references: it compares each page with itself'
+  'a picture check that rewrites its references: it compares each page with itself' any "${UPDATE}"
 # MODIFIED files only, and the reason is worth stating: turning an EXISTING job
 # into one that may fail is the cheat. A file that arrives whole — installing
 # the framework, adding a pipeline — carries no job that was ever green, and
@@ -301,7 +306,7 @@ while IFS= read -r line; do
     added_count=$((added_count + 1))
   fi
   for i in "${rules_here[@]}"; do
-    if [[ "${content}" =~ ${RULE_RE[$i]} ]]; then
+    if [[ "${content}" == *"${RULE_WORD[$i]}"* ]] && [[ "${content}" =~ ${RULE_RE[$i]} ]]; then
       findings+=("${file}:${lineno}|${content}|${RULE_SAYS[$i]}")
     fi
   done
