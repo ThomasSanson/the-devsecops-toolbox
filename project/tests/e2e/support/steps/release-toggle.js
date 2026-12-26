@@ -237,13 +237,10 @@ const PUBLISH_FAILS_VAR = 'E2E_PUBLISH_FAILS'
 // and that the release must not publish along with its own.
 const LOCAL_TAG_VAR = 'E2E_PUBLISH_KEEPS_A_TAG'
 const RELEASE_PHASE_DONE = '      - cmd: echo "✅ Project Release phase completed successfully"'
-// GitLab merges a job's stdout and stderr in arrival order, and two writes on
-// different streams a few microseconds apart can land in either order (a 0.5%
-// pixel diff on the card, seen twice). So every pair of neighbouring log lines
-// either shares a stream or is a process start apart: the progress lines go to
-// stdout like the project:release echoes around them, and the failure, written
-// by its own process the way a failed docker push would, goes to stderr like
-// go-task's "task: Failed to run task" right after it.
+// The progress lines go to stdout like the project:release echoes around them,
+// and the failure goes to stderr, the way a failed docker push would. The
+// release job joins the two streams (wireReleaseScript), so the log keeps the
+// order they were written in.
 // Off the main branch (chapter 6's merge request, where GitLab leaves
 // CI_COMMIT_BRANCH empty) the step builds without pushing, as a real project's
 // does: nothing is ever published from a merge request.
@@ -278,12 +275,14 @@ function wirePublishStep (repoDir) {
 // keeps an included job's keys and takes `script` from the project's own file.
 // A failed release stops the script first, so only a release that pushed
 // prints it.
+// The script joins stderr to stdout first: the runner reads the two streams
+// apart, so their lines can swap in GitLab's log, even a process start apart.
 const REMOTE_CHECK = 'git remote get-url origin'
-function wireRemoteCheck (repoDir) {
+function wireReleaseScript (repoDir) {
   const file = `${repoDir}/.gitlab-ci.yml`
   // Preserve the shipped plan dependency and locks. This release-only fixture
   // needs a successful prerequisite, without bootstrapping the whole plan.
-  fs.appendFileSync(file, `\nplan:\n  before_script: []\n  script:\n    - echo "Release fixture prerequisite completed"\n\nrelease:\n  script:\n    - task release\n    - ${REMOTE_CHECK}\n`)
+  fs.appendFileSync(file, `\nplan:\n  before_script: []\n  script:\n    - echo "Release fixture prerequisite completed"\n\nrelease:\n  script:\n    - exec 2>&1\n    - task release\n    - ${REMOTE_CHECK}\n`)
 }
 
 // Push the freshly rendered framework straight to main as a single `feat:`
@@ -689,7 +688,7 @@ storyboardStep(Given, 'a release job on the main branch crashes mid-push while i
   }
   renderDir = renderProject()
   wirePublishStep(renderDir)
-  wireRemoteCheck(renderDir)
+  wireReleaseScript(renderDir)
   pushFeatToMain(renderDir, token)
   // Wire the release automation AND sabotage its push host, so the release opens
   // the door then crashes on the push — deterministically, no timing race.
