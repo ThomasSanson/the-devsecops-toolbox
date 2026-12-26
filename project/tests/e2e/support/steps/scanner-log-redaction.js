@@ -84,9 +84,9 @@ function saveOutput (scope, state, result) {
   fs.writeFileSync(path.join(dir, `${result.project.mode}-${scope}-${state}.stderr.log`), result.stderr)
 }
 
-// Every native line and its colours, stdout followed by stderr: betterleaks
-// writes its findings and its final timing on different streams, and their
-// relative arrival order varies. Each complete stream is kept as an artifact.
+// Every native line and its colours, stdout followed by stderr: the scanner
+// writes to stdout alone, but task echoes its commands on stderr, and the
+// arrival order of the two varies. Each complete stream is kept as an artifact.
 // Only identities, paths, dates, timings and the scanner version (Docker
 // image and the binary follow .config/betterleaks/version, which Renovate
 // bumps) are masked.

@@ -40,6 +40,10 @@ vars:
   # findings without it, and --silent leaves only the summary.
   SILENT_FLAG: '{{if ne .TASK_BETTERLEAKS_VERBOSE "true"}}--silent{{end}}'
 
+  # Every scan writes to one stream (2>&1, inside the container in docker mode):
+  # betterleaks prints a finding on stdout and its summary on stderr, and a job
+  # log that reads two streams can put the summary in the middle of the finding.
+
   # What protect scans: the staged changes, whatever the developer's own git
   # settings make of a diff.
   STAGED_DIFF: "diff --cached -U0 --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/"
@@ -147,7 +151,7 @@ tasks:
       - cmd: |
           rc=0
           docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
-            betterleaks fs "/path" \
+            bash -c 'exec betterleaks "$@" 2>&1' bash fs "/path" \
             --config="/path/{{.TASK_BETTERLEAKS_CONFIG}}" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
             --exit-code="{{.FOUND_EXIT}}" \
@@ -184,7 +188,7 @@ tasks:
             --config="{{.TASK_BETTERLEAKS_CONFIG}}" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
             --exit-code="{{.FOUND_EXIT}}" \
-            {{.SILENT_FLAG}} || rc=$?
+            {{.SILENT_FLAG}} 2>&1 || rc=$?
           if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your code!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets and use environment variables instead.{{.NC}}"
@@ -237,7 +241,7 @@ tasks:
       - cmd: |
           rc=0
           docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
-            bash -o pipefail -c 'git -C /path {{.STAGED_DIFF}} | betterleaks stdin --git-diff "$@"' bash \
+            bash -o pipefail -c 'git -C /path {{.STAGED_DIFF}} | betterleaks stdin --git-diff "$@" 2>&1' bash \
             --config="/path/{{.TASK_BETTERLEAKS_CONFIG}}" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
             --exit-code="{{.FOUND_EXIT}}" \
@@ -274,7 +278,7 @@ tasks:
             --config="{{.TASK_BETTERLEAKS_CONFIG}}" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
             --exit-code="{{.FOUND_EXIT}}" \
-            {{.SILENT_FLAG}} || rc=$?
+            {{.SILENT_FLAG}} 2>&1 || rc=$?
           if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your staged files!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets before committing.{{.NC}}"
@@ -353,7 +357,7 @@ tasks:
 
           rc=0
           docker exec {{.SAFE_DIR_ENV}} {{.CONTAINER}} \
-            betterleaks git "/path" \
+            bash -c 'exec betterleaks "$@" 2>&1' bash git "/path" \
             --config="/path/{{.TASK_BETTERLEAKS_CONFIG}}" \
             --revision="${MERGE_BASE}..HEAD" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
@@ -395,7 +399,7 @@ tasks:
             --revision="${MERGE_BASE}..HEAD" \
             --redact="{{.TASK_BETTERLEAKS_REDACT}}" \
             --exit-code="{{.FOUND_EXIT}}" \
-            {{.SILENT_FLAG}} || rc=$?
+            {{.SILENT_FLAG}} 2>&1 || rc=$?
           if [ "$rc" -eq {{.FOUND_EXIT}} ]; then
             echo -e "{{.RED}}❌ Betterleaks detected secrets in your branch commits!{{.NC}}"
             echo -e "{{.YELLOW}}⚠️  Please remove any secrets from the commits.{{.NC}}"
