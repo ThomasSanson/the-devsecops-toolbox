@@ -22,7 +22,7 @@ Read the acts in order and you follow one developer from an empty project all th
   Replay: `task project:test:e2e -- --grep "@fresh-machine"`
 - [**task-install-without-sudo**](01-install/task-install-without-sudo.md): On a bare machine where the developer has no sudo rights, the task installer cannot use /usr/local/bin. It installs task into ~/.local/bin instead, says that folder must be on the PATH, and the shell finds task there.
   Replay: `task project:test:e2e -- --grep "@task-install-without-sudo"`
-- [**github-mirror**](01-install/github-mirror.md): On a network that cannot reach GitHub, the six toolbox installers that download from it all fail. Once .env.dist names a GitHub mirror, the same six install their tool from it.
+- [**github-mirror**](01-install/github-mirror.md): On a network that cannot reach GitHub, the six toolbox installers that download from it all fail. Once .env.dist names a GitHub mirror, the same six install their tool from it. The node installer then works next to a file another account left in /tmp, and refuses an nvm installer the mirror changed.
   Replay: `task project:test:e2e -- --grep "@github-mirror"`
 - [**glab-version-busy-gitlab**](01-install/glab-version-busy-gitlab.md): In a project whose GitLab holds every request, glab gets no answer within 5 seconds. The glab installer still prints glab's version and ends with the exit code 0 well inside 15 seconds, without asking that GitLab anything.
   Replay: `task project:test:e2e -- --grep "@glab-version-busy-gitlab"`
