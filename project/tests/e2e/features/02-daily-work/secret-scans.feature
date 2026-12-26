@@ -63,7 +63,7 @@ Feature: the framework guards what reaches the repository: clean commits and no 
   # betterleaks fs, the scanner behind task betterleaks:scan-full, and the
   # MegaLinter run read every file of the working tree, git-ignored ones
   # included. A library a package manager fetched is read like the project's
-  # own code, unless the allowlist of .config/betterleaks/config.toml skips its
+  # own code, unless the prefilter of .config/betterleaks/config.toml skips its
   # folder (issue #228). The project keeps the default answers, so the scan
   # runs in a container.
   @vendor-allowlist
@@ -75,7 +75,7 @@ Feature: the framework guards what reaches the repository: clean commits and no 
     # Note: The same line under vendor/ is not reported: "leaks found: 1".
     # Copy: task betterleaks:scan-full
     When the developer runs the full secret scan, it blocks src/mailer.php and skips vendor/
-    # Note: The file every scan of the project reads. Its allowlist, the list of paths the scan skips, names "(^|/)vendor/" with the other folders that hold no code of the project's own.
+    # Note: The file every scan of the project reads. Its prefilter, the list of paths the scan skips, names "(^|/)vendor/" with the other folders that hold no code of the project's own.
     # Note: Above [extend], it says how a project adds paths of its own: copy this file whole, then point TASK_BETTERLEAKS_CONFIG and REPOSITORY_BETTERLEAKS_CONFIG_FILE at the copy. It also says "Never point `[extend] path` at this file": MegaLinter already wraps this file, betterleaks follows two extends at most, and the MegaLinter scan would load no rule and pass.
     # Copy: cat .config/betterleaks/config.toml
     Then the scan's config lists vendor/ and tells a project allowlist to stand on its own, never to extend it
