@@ -71,8 +71,10 @@ Feature: Trusting the installer on a fresh machine
   # relays GitHub through a Nexus. The toolbox installers that download from
   # GitHub read two settings of the project in .env.dist, TASK_GITHUB_URL and
   # TASK_GITHUB_RAW_URL, and go to the mirror they name (issue #364). One
-  # terminal, two cards: the installers with GitHub out of reach, then the
-  # same installers once .env.dist names a mirror.
+  # terminal, four cards: the installers with GitHub out of reach, the same
+  # installers once .env.dist names a mirror, then the two ways a stranger's
+  # code could reach the node installer: a file left in /tmp by another
+  # account, and a changed download.
   @github-mirror
   Scenario: On a network without GitHub, two lines in .env.dist bring the toolbox tools from a mirror
     # Note: A machine that cannot reach GitHub, in a project with the six toolbox installers that download from it. curl cannot connect to github.com, and the two GitHub settings of .env.dist are empty, which means GitHub itself.
@@ -83,6 +85,14 @@ Feature: Trusting the installer on a fresh machine
     # Note: The same six installers run again, and each one says installed. Every download went through the mirror, and none reached GitHub.
     # Copy: sed -i -e 's#^TASK_GITHUB_URL=#&http://codeceptjs:8088/github/#' -e 's#^TASK_GITHUB_RAW_URL=#&http://codeceptjs:8088/raw/#' .env.dist; grep '^TASK_GITHUB' .env.dist; for t in task betterleaks gum glow jq node; do .config/$t/install.sh >/tmp/$t.log 2>&1 && echo "$t installed" || echo "$t failed"; done
     Then once .env.dist names a GitHub mirror, the same six installers all get their tool from it
+    # Note: Another account of the same machine, nobody, has left its own file at /tmp/nvm-install.sh. The developer takes nvm off and runs the node installer again.
+    # Note: The installer downloads into a private folder of its own, so it never opens that file. It ends with exit code 0, and node and npm are installed. Version numbers show as <version>.
+    # Copy: stat -c '%U owns %n' /tmp/nvm-install.sh; rm -rf ~/.nvm; .config/node/install.sh >/tmp/node.log 2>&1; echo "exit code: $?"; tail -n 3 /tmp/node.log
+    And when another account has left its own file at /tmp/nvm-install.sh, the node installer leaves it alone and still installs node
+    # Note: The mirror now serves nvm's installer with one more line at the end, as a mirror someone tampered with would. The developer takes nvm off and runs the node installer again.
+    # Note: The installer compares the file with the SHA-256 written in the toolbox, says they differ and stops with exit code 1. Nothing of the changed file ran, and nvm is not installed.
+    # Copy: rm -rf ~/.nvm; .config/node/install.sh >/tmp/node.log 2>&1; echo "exit code: $?"; tail -n 3 /tmp/node.log
+    And when the mirror serves a changed nvm installer, the node installer refuses it and runs none of it
 
   # The init runs the glab installer, which prints the installed glab's version.
   # Run inside a project, glab first looks the project up on the GitLab of its
