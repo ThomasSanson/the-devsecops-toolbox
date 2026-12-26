@@ -140,9 +140,16 @@ async function waitPushSettled (commits) {
 // suite's own pipeline budget.
 async function lastPipelineDone () {
   const pid = gate.pids[gate.pids.length - 1]
-  return until(`Pipeline ${pid} should finish`,
+  const status = await until(`Pipeline ${pid} should finish`,
     async () => (await getPipeline(gate.pub.projectName, pid, await getRootHeaders())).data.status,
     status => TERMINAL.includes(status), PIPELINE_TIMEOUT_MS)
+  // One pipeline per push: the tab bar of every card prints their number.
+  const pipelines = (await mrApi('/pipelines')) || []
+  if (pipelines.length !== gate.pids.length) {
+    throw new Error(`Expected ${gate.pids.length} pipeline(s), one per push, the merge request has ` +
+      JSON.stringify(pipelines.map(({ id, source, sha, created_at: at }) => ({ id, source, sha, at }))))
+  }
+  return status
 }
 
 // Both gates of the last pipeline, by name. The fixture runs these two jobs and
