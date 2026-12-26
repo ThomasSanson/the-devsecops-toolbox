@@ -5,7 +5,7 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 2 steps · 2 frames
+> 4 steps · 4 frames
 
 **On this page**
 
@@ -54,6 +54,57 @@ The same six installers run again, and each one says installed. Every download w
 
 ```shell
 sed -i -e 's#^TASK_GITHUB_URL=#&http://codeceptjs:8088/github/#' -e 's#^TASK_GITHUB_RAW_URL=#&http://codeceptjs:8088/raw/#' .env.dist; grep '^TASK_GITHUB' .env.dist; for t in task betterleaks gum glow jq node; do .config/$t/install.sh >/tmp/$t.log 2>&1 && echo "$t installed" || echo "$t failed"; done
+```
+
+</details>
+
+</td>
+</tr>
+</table>
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**3. And when another account has left its own file at /tmp/nvm-install.sh, the node installer leaves it alone and still installs node**
+
+</th>
+<th width="50%">
+
+**4. And when the mirror serves a changed nvm installer, the node installer refuses it and runs none of it**
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![And when another account has left its own file at /tmp/nvm-install.sh, the node installer leaves it alone and still installs node](../../screenshots/base/01-install/github-mirror/planted-file.webp)](../../screenshots/base/01-install/github-mirror/planted-file.webp)
+
+Another account of the same machine, nobody, has left its own file at /tmp/nvm-install.sh. The developer takes nvm off and runs the node installer again.
+The installer downloads into a private folder of its own, so it never opens that file. It ends with exit code 0, and node and npm are installed. Version numbers show as &lt;version&gt;.
+
+<details>
+<summary>Command</summary>
+
+```shell
+stat -c '%U owns %n' /tmp/nvm-install.sh; rm -rf ~/.nvm; .config/node/install.sh >/tmp/node.log 2>&1; echo "exit code: $?"; tail -n 3 /tmp/node.log
+```
+
+</details>
+
+</td>
+<td width="50%" valign="top">
+
+[![And when the mirror serves a changed nvm installer, the node installer refuses it and runs none of it](../../screenshots/base/01-install/github-mirror/altered-installer.webp)](../../screenshots/base/01-install/github-mirror/altered-installer.webp)
+
+The mirror now serves nvm's installer with one more line at the end, as a mirror someone tampered with would. The developer takes nvm off and runs the node installer again.
+The installer compares the file with the SHA-256 written in the toolbox, says they differ and stops with exit code 1. Nothing of the changed file ran, and nvm is not installed.
+
+<details>
+<summary>Command</summary>
+
+```shell
+rm -rf ~/.nvm; .config/node/install.sh >/tmp/node.log 2>&1; echo "exit code: $?"; tail -n 3 /tmp/node.log
 ```
 
 </details>
