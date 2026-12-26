@@ -160,7 +160,7 @@ http://gitlab/<lambda-user>/<project>/-/merge_requests/1
 [![Then the release job on the main branch moves the version from 0.1.0 to 0.2.0](../../screenshots/base/02-daily-work/daily-contribution/release-log.webp)](../../screenshots/base/02-daily-work/daily-contribution/release-log.webp)
 
 The release job of that pipeline on the main branch, on its own page. In its log, Commitizen reads the feat commit: "increment detected: MINOR", "build: bump version 0.1.0 → 0.2.0", "tag to create: 0.2.0".
-The job then opens push access for a moment, pushes the tag ("\[new tag\] 0.2.0 -&gt; 0.2.0") and the version commit, locks the main branch again ("push\=No one") and ends on "Job succeeded". Nobody asked for a release: every pipeline of the main branch includes this job.
+The job then opens push access for a moment, pushes the tag ("\[new tag\] 0.2.0 -&gt; 0.2.0") and the version commit, locks the main branch again ("push\=No one") and the page says "Passed". Nobody asked for a release: every pipeline of the main branch includes this job.
 
 <details>
 <summary>Command</summary>

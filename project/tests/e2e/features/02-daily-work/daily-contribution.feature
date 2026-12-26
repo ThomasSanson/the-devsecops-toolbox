@@ -45,7 +45,7 @@ Feature: An everyday change goes from an issue to a released version
     # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/1
     When the merge request's pipeline passes and the developer merges it into the main branch
     # Note: The release job of that pipeline on the main branch, on its own page. In its log, Commitizen reads the feat commit: "increment detected: MINOR", "build: bump version 0.1.0 → 0.2.0", "tag to create: 0.2.0".
-    # Note: The job then opens push access for a moment, pushes the tag ("[new tag] 0.2.0 -> 0.2.0") and the version commit, locks the main branch again ("push=No one") and ends on "Job succeeded". Nobody asked for a release: every pipeline of the main branch includes this job.
+    # Note: The job then opens push access for a moment, pushes the tag ("[new tag] 0.2.0 -> 0.2.0") and the version commit, locks the main branch again ("push=No one") and the page says "Passed". Nobody asked for a release: every pipeline of the main branch includes this job.
     # Copy: http://gitlab/<lambda-user>/<project>/-/pipelines?ref=main
     Then the release job on the main branch moves the version from 0.1.0 to 0.2.0
     # Note: GitLab's page for the release commit, "build: bump version 0.1.0 → 0.2.0", the newest on the main branch. The row "Tags" shows 0.2.0, plain, with no "v" in front.
