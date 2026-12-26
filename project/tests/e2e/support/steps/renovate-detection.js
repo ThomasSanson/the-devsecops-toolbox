@@ -30,7 +30,7 @@ const { spawn, execFileSync } = require('child_process')
 const { REPO, toolboxRepository } = require('../helpers/frameworkCopy')
 const { renderProjectFromTemplate } = require('../helpers/copierRender')
 const { publishToGitLab } = require('../helpers/gitlabProject')
-const { gitlabFrame, gitlabUrl } = require('../helpers/gitlabCard')
+const { gitlabFrame, gitlabUrl, settlePage } = require('../helpers/gitlabCard')
 const { BASE_URL, projectPath, encodedProjectPath, listProjectMergeRequests, getRepositoryFile } = require('../helpers/gitlabApi')
 const { freshGet, freshPost, freshDelete } = require('../helpers/http')
 const { openLocalTerminal } = require('../helpers/localTerminal')
@@ -625,7 +625,18 @@ storyboardStep(Then, 'composer.lock holds packages that run on PHP 8.0, the olde
   const first = lines.findIndex(line => line.includes('"name": "brick/math"')) + 1
   const last = lines.findIndex((line, i) => i >= first && line.includes('"php":')) + 1
   await gitlabFrame(I, 'downstream-php-lock', gitlabUrl.file(projectName, story.phpMr.source_branch, PHP_PART.lock, [first, last]), {
-    waitText: 'brick/math', height: 760, scrollTo: 'keep', hide: ['.file-header-content small']
+    waitText: 'brick/math',
+    height: 900,
+    hide: ['.file-header-content small'],
+    // GitLab scrolls to the highlighted lines by an amount that changes from
+    // one run to the next: the card starts at the top, tall enough for them.
+    scrollTo: async () => {
+      await I.executeScript(() => {
+        window.scrollTo(0, 0)
+        document.querySelectorAll('*').forEach(el => { if (el.scrollTop) el.scrollTop = 0 })
+      })
+      await settlePage(I, { quietMs: 300 })
+    }
   })
 })
 
