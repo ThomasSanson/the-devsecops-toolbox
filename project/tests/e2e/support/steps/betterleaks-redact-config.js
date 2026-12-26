@@ -52,9 +52,9 @@ const SCAN_MASKS = [
   [/\(\d+(\.\d+)? (bytes|B|KB|MB)\)/g, '(<size>)'],
   [/ in (\d+(\.\d+)?(µs|μs|ns|ms|s|m|h))+/g, ' in <duration>']
 ]
-// The job log masks commit SHAs itself; the terminal shows the merge base and
-// the commit of the finding.
-const TERMINAL_MASKS = [[/\b[0-9a-f]{40}\b/g, '<sha>'], ...SCAN_MASKS]
+// The job log masks commit SHAs itself; the terminal shows the merge base,
+// the commit of the finding and the hash of the scan config.
+const TERMINAL_MASKS = [[/\b(?:[0-9a-f]{40}|[0-9a-f]{64})\b/g, '<sha>'], ...SCAN_MASKS]
 
 let s
 

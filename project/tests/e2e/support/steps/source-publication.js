@@ -620,7 +620,9 @@ const JOB_MASKS = [
   [/\(([0-9a-f]{7,40})\)/g, '(<sha>)'],
   [/\d{1,2}:\d{2}(AM|PM)/g, '<time>'],
   [/in [\d.]+(ns|µs|us|ms|s)\b/g, 'in <ms>'],
-  [/betterleaks \d+\.\d+\.\d+/g, 'betterleaks <version>']
+  [/betterleaks \d+\.\d+\.\d+/g, 'betterleaks <version>'],
+  // The hash of the scan config, new after every edit of config.toml.
+  [/\b[0-9a-f]{64}\b/g, '<sha>']
 ]
 
 /** A job page, its log from the task the job runs down: the runner's setup is scrolled past. */

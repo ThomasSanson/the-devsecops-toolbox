@@ -75,7 +75,7 @@ const MASKS = [
   [/lefthook v\d+(?:\.\d+)+/g, 'lefthook v<version>'],
   [/betterleaks \d+(?:\.\d+)+/g, 'betterleaks <version>'],
   [/commitizen==\d[\w.]*/g, 'commitizen==<version>'],
-  [/\b[0-9a-f]{7,40}\b/g, '<sha>'],
+  [/\b[0-9a-f]{7,64}\b/g, '<sha>'],
   // filter-branch refreshes its commit counter only when it reads the clock,
   // so whether the last line says 3/4 or 4/4 depends on a second boundary.
   [/(Rewrite <sha> \()\d+\//g, '$1<n>/'],
