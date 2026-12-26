@@ -1,6 +1,6 @@
-# the framework guards what reaches the repository: clean commits and no secrets
+# two secret scans started at the same time each block the password from a container of their own
 
-**Scenario:** two secret scans started at the same time each block the password from a container of their own
+**Feature:** the framework guards what reaches the repository: clean commits and no secrets
 
 <a name="storyboard-result"></a>
 
@@ -32,14 +32,7 @@
 A project generated with the default answers. Its .config/betterleaks/Taskfile.yml keeps TASK\_BETTERLEAKS\_MODE at "docker", so every scan starts a container.
 Since the main branch, a commit adds src/service.js with a synthetic password on line 1. A second line with the same password is staged.
 
-<details>
-<summary>Command</summary>
-
-```shell
-grep TASK_BETTERLEAKS_MODE .config/betterleaks/Taskfile.yml && git diff origin/main HEAD -- src/service.js && git diff --cached -- src/service.js
-```
-
-</details>
+`grep TASK_BETTERLEAKS_MODE .config/betterleaks/Taskfile.yml && git diff origin/main HEAD -- src/service.js && git diff --cached -- src/service.js`
 
 </td>
 <td width="50%" valign="top">
@@ -49,14 +42,7 @@ grep TASK_BETTERLEAKS_MODE .config/betterleaks/Taskfile.yml && git diff origin/m
 Two full scans start together. Each one runs betterleaks in a container named betterleaks-container followed by an id of its own, and removes only that container when it ends.
 Both find the two lines, print "REDACTED" where the password was, and fail with "❌ Betterleaks detected secrets in your code!". The test also starts two staged scans and two branch scans together, and each of them blocks the password too.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task betterleaks:scan-full & task betterleaks:scan-full; wait
-```
-
-</details>
+`task betterleaks:scan-full & task betterleaks:scan-full; wait`
 
 </td>
 </tr>
@@ -77,6 +63,6 @@ task test -- --grep "@concurrent-scans"
 project/tests/e2e/features/02-daily-work/secret-scans.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>

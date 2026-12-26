@@ -1,6 +1,6 @@
-# the framework guards what reaches the repository: clean commits and no secrets
+# the full scan blocks a token written into an Authorization header
 
-**Scenario:** the full scan blocks a token written into an Authorization header
+**Feature:** the framework guards what reaches the repository: clean commits and no secrets
 
 <a name="storyboard-result"></a>
 
@@ -31,14 +31,7 @@
 
 A project generated from the toolbox. src/client.js calls an API with a made-up 32-character token in its Authorization header, after the word Bearer, the way the developer would paste it from the API's settings page.
 
-<details>
-<summary>Command</summary>
-
-```shell
-cat src/client.js
-```
-
-</details>
+`cat src/client.js`
 
 </td>
 <td width="50%" valign="top">
@@ -47,14 +40,7 @@ cat src/client.js
 
 The full scan reads every file of the project. It finds the token in src/client.js, line 2, under the rule bearer-token-hardcoded, prints "REDACTED" where the value was, and fails: "❌ Betterleaks detected secrets in your code!".
 
-<details>
-<summary>Command</summary>
-
-```shell
-task betterleaks:scan-full
-```
-
-</details>
+`task betterleaks:scan-full`
 
 </td>
 </tr>
@@ -75,6 +61,6 @@ task test -- --grep "@bearer-token"
 project/tests/e2e/features/02-daily-work/secret-scans.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>

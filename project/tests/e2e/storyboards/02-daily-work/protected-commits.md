@@ -1,6 +1,6 @@
-# the framework guards what reaches the repository: clean commits and no secrets
+# the commit checks accept clean work and secrets never reach the main branch
 
-**Scenario:** the commit checks accept clean work and secrets never reach the main branch
+**Feature:** the framework guards what reaches the repository: clean commits and no secrets
 
 <a name="storyboard-result"></a>
 
@@ -36,14 +36,7 @@
 GitLab's page for lefthook.yml on the main branch of a project generated from the toolbox. It declares the commit hooks.
 Before each commit, pre-commit runs task betterleaks:protect, a secret scan of the staged files. On each commit message, commit-msg runs task commitlint:lint-message and task commitizen:check-message.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/lambda/e2e-commit-hooks/-/blob/main/lefthook.yml
-```
-
-</details>
+`http://gitlab/lambda/e2e-commit-hooks/-/blob/main/lefthook.yml`
 
 </td>
 <td width="50%" valign="top">
@@ -53,14 +46,7 @@ http://gitlab/lambda/e2e-commit-hooks/-/blob/main/lefthook.yml
 A teammate clones the project. Git never copies hooks, so ls finds no commit-msg and no pre-commit file in .git/hooks.
 task dev:setup-environment is the one-time setup every clone runs, and the dev container runs it on build. The ⋮ stands for its toolchain checks. Its last phase installs the hooks: lefthook says "sync hooks: ✔️ (commit-msg, pre-commit)", and ls now finds both files.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git clone http://gitlab/lambda/e2e-commit-hooks.git && cd e2e-commit-hooks && task dev:setup-environment
-```
-
-</details>
+`git clone http://gitlab/lambda/e2e-commit-hooks.git && cd e2e-commit-hooks && task dev:setup-environment`
 
 </td>
 </tr>
@@ -91,14 +77,7 @@ git clone http://gitlab/lambda/e2e-commit-hooks.git && cd e2e-commit-hooks && ta
 The teammate writes deploy notes on a new branch. deploy/.gitignore ignores \*.pem, so git status marks the deploy key "!!", ignored, and git add stages only the two notes files.
 The message starts with "deploy:", a type the convention does not know. The pre-commit scan passes with "No secrets detected in staged files.", then commitizen and commitlint both refuse the message. Commitlint lists the types it accepts: "type must be one of \[build, chore, ...\]". No commit is made.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git commit -m "deploy: add the deploy notes"
-```
-
-</details>
+`git commit -m "deploy: add the deploy notes"`
 
 </td>
 <td width="50%" valign="top">
@@ -107,14 +86,7 @@ git commit -m "deploy: add the deploy notes"
 
 The same staged files, with a message that starts with the type "feat:". The scan, commitizen and commitlint all pass, and git records the commit with its 2 files. The key is not one of them.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git commit -m "feat: add the deploy notes"
-```
-
-</details>
+`git commit -m "feat: add the deploy notes"`
 
 </td>
 </tr>
@@ -145,14 +117,7 @@ git commit -m "feat: add the deploy notes"
 The teammate copies the key to the root of the project, out of the folder that ignores it, and stages it. cat shows the fake key in clear.
 The pre-commit scan finds a private-key in deploy-key.pem and prints "REDACTED" where the key would be. The commit is refused: "❌ Betterleaks detected secrets in your staged files!".
 
-<details>
-<summary>Command</summary>
-
-```shell
-cp deploy/deploy-key.pem . && git add deploy-key.pem && git commit -m "chore: add the deploy key"
-```
-
-</details>
+`cp deploy/deploy-key.pem . && git add deploy-key.pem && git commit -m "chore: add the deploy key"`
 
 </td>
 <td width="50%" valign="top">
@@ -162,14 +127,7 @@ cp deploy/deploy-key.pem . && git add deploy-key.pem && git commit -m "chore: ad
 git commit --no-verify skips the hooks, as the refusal itself pointed out, and the key is committed.
 The branch scan reads every commit since the main branch. It names the file and the commit, "chore: add the deploy key", still prints "REDACTED" instead of the key, and blocks the branch.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git commit --no-verify -m "chore: add the deploy key" && task betterleaks:scan-branch
-```
-
-</details>
+`git commit --no-verify -m "chore: add the deploy key" && task betterleaks:scan-branch`
 
 </td>
 </tr>
@@ -199,14 +157,7 @@ git commit --no-verify -m "chore: add the deploy key" && task betterleaks:scan-b
 
 The first reflex: delete the key in a new commit. The pre-commit scan reads only what is staged, and a deletion leaves nothing to read ("scanned \~0 bytes"), so the hooks let the commit through.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git rm deploy-key.pem && git commit -m "chore: remove the deploy key"
-```
-
-</details>
+`git rm deploy-key.pem && git commit -m "chore: remove the deploy key"`
 
 </td>
 <td width="50%" valign="top">
@@ -215,14 +166,7 @@ git rm deploy-key.pem && git commit -m "chore: remove the deploy key"
 
 The branch has three commits now, and its last version holds no key. The scan still finds it, in the commit "chore: add the deploy key": deleting a file does not take it out of the history.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git log --oneline main.. && task betterleaks:scan-branch
-```
-
-</details>
+`git log --oneline main.. && task betterleaks:scan-branch`
 
 </td>
 </tr>
@@ -249,14 +193,7 @@ git log --oneline main.. && task betterleaks:scan-branch
 task git:clean-secrets removes the file from every commit of the history, not only from the last one. It warns that the operation is destructive and lists its prerequisites. The yes piped into it answers its confirmation question.
 The branch is rewritten: "Ref 'refs/heads/feature/deploy' was rewritten". The key never left this laptop, so nothing on GitLab needs a force push.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task git:clean-secrets -- deploy-key.pem
-```
-
-</details>
+`task git:clean-secrets -- deploy-key.pem`
 
 </td>
 <td width="50%" valign="top">
@@ -265,14 +202,7 @@ task git:clean-secrets -- deploy-key.pem
 
 One commit is left on the branch, the deploy notes. The same scan as two cards before now passes: "No secrets detected in branch commits."
 
-<details>
-<summary>Command</summary>
-
-```shell
-git log --oneline main.. && task betterleaks:scan-branch
-```
-
-</details>
+`git log --oneline main.. && task betterleaks:scan-branch`
 
 </td>
 </tr>
@@ -302,14 +232,7 @@ git log --oneline main.. && task betterleaks:scan-branch
 
 The teammate pushes the branch, which opens merge request !1. Its pipeline runs the same branch scan, from the same pinned binary. GitLab shows "Merge request pipeline passed" and "Ready to merge!".
 
-<details>
-<summary>Command</summary>
-
-```shell
-git push -o merge_request.create -o merge_request.target=main origin feature/deploy
-```
-
-</details>
+`git push -o merge_request.create -o merge_request.target=main origin feature/deploy`
 
 </td>
 <td width="50%" valign="top">
@@ -319,14 +242,7 @@ git push -o merge_request.create -o merge_request.target=main origin feature/dep
 Another branch, started from the main branch, puts the same fake key in secrets.yaml. The scanner used to skip any file with that name (issue \#182). The commit skips the hooks with --no-verify, and the push opens merge request !2.
 Its Changes tab shows the key in clear: this is what the pipeline has to catch. The test project is deleted when the story ends.
 
-<details>
-<summary>Command</summary>
-
-```shell
-git commit --no-verify -m "chore: keep the production deploy key in secrets.yaml" && git push -o merge_request.create -o merge_request.target=main origin feature/secrets-yaml
-```
-
-</details>
+`git commit --no-verify -m "chore: keep the production deploy key in secrets.yaml" && git push -o merge_request.create -o merge_request.target=main origin feature/secrets-yaml`
 
 </td>
 </tr>
@@ -353,14 +269,7 @@ git commit --no-verify -m "chore: keep the production deploy key in secrets.yaml
 The code:betterleaks job of merge request !2, from "$ task betterleaks:scan-branch" on. The job downloads the pinned binary, checks it ("✅ Checksum verified against the published checksums.txt") and runs it with no container.
 It finds the private-key in secrets.yaml and prints "REDACTED" where the key would be. Every member of the project can read this log, and the key is not in it.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/lambda/e2e-commit-hooks/-/merge_requests/2/pipelines
-```
-
-</details>
+`http://gitlab/lambda/e2e-commit-hooks/-/merge_requests/2/pipelines`
 
 </td>
 <td width="50%" valign="top">
@@ -369,14 +278,7 @@ http://gitlab/lambda/e2e-commit-hooks/-/merge_requests/2/pipelines
 
 The same page as for merge request !1. The pipeline failed, and GitLab says "Merge blocked": this project merges a merge request only when its pipeline passed. The key cannot reach the main branch.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/lambda/e2e-commit-hooks/-/merge_requests/2
-```
-
-</details>
+`http://gitlab/lambda/e2e-commit-hooks/-/merge_requests/2`
 
 </td>
 </tr>
@@ -397,6 +299,6 @@ task test -- --grep "@protected-commits"
 project/tests/e2e/features/02-daily-work/protected-commits.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>

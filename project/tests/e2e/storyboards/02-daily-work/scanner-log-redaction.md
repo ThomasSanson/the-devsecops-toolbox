@@ -1,15 +1,15 @@
-# the framework guards what reaches the repository: clean commits and no secrets
+# a secret is blocked without copying its value into the scan log
 
-**Scenario:** a secret is blocked without copying its value into the scan log
+**Feature:** the framework guards what reaches the repository: clean commits and no secrets
 
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 7 steps · 7 frames
+> 8 steps · 8 frames
 
 **On this page**
 
-[Result](#storyboard-result) · [Ordinary work passes in both modes](#storyboard-chapter-1) · [A detected value stays out of the log](#storyboard-chapter-2) · [A broken scanner is never read as a secret](#storyboard-chapter-3) · [Replay and source](#storyboard-replay)
+[Result](#storyboard-result) · [Ordinary work passes in both modes](#storyboard-chapter-1) · [A detected value stays out of the log](#storyboard-chapter-2) · [A key found here stays here](#storyboard-chapter-3) · [A broken scanner is never read as a secret](#storyboard-chapter-4) · [Replay and source](#storyboard-replay)
 
 <a name="storyboard-chapter-1"></a>
 
@@ -43,14 +43,7 @@ Each has a clean commit and a clean staged change, so no scan reads an empty inp
 
 The three scans, in each project. All six print their own "No secrets detected" line.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task betterleaks:scan-full && task betterleaks:protect && task betterleaks:scan-branch
-```
-
-</details>
+`task betterleaks:scan-full && task betterleaks:protect && task betterleaks:scan-branch`
 
 </td>
 </tr>
@@ -87,14 +80,7 @@ Only a synthetic password is used. One line is committed and a second one is sta
 
 The full scan finds both lines. Each finding names the rule generic-password, the file and the line, and shows "REDACTED" where the value was.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task betterleaks:scan-full
-```
-
-</details>
+`task betterleaks:scan-full`
 
 </td>
 </tr>
@@ -120,14 +106,7 @@ task betterleaks:scan-full
 
 The staged scan finds the staged line, line 2, and hides its value the same way.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task betterleaks:protect
-```
-
-</details>
+`task betterleaks:protect`
 
 </td>
 <td width="50%" valign="top">
@@ -136,14 +115,7 @@ task betterleaks:protect
 
 The branch scan finds the committed line, line 1, in the commit that added it, and hides its value the same way.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task betterleaks:scan-branch
-```
-
-</details>
+`task betterleaks:scan-branch`
 
 </td>
 </tr>
@@ -151,13 +123,49 @@ task betterleaks:scan-branch
 
 <a name="storyboard-chapter-3"></a>
 
+## A key found here stays here
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**7. Then a staged GitHub token is blocked in both modes without being sent to GitHub**
+
+</th>
+<th width="50%">
+
+
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![Then a staged GitHub token is blocked in both modes without being sent to GitHub](../../screenshots/base/02-daily-work/scanner-log-redaction/staged-github.webp)](../../screenshots/base/02-daily-work/scanner-log-redaction/staged-github.webp)
+
+Betterleaks 2 can send a key it finds to the service the key belongs to, to learn whether it still works. The scans never ask for that. A made-up GitHub token is staged in each project.
+Both scans block the token, name the rule github-pat and print "REDACTED". Neither prints the analysis betterleaks adds once it has asked GitHub.
+
+`task betterleaks:protect`
+
+</td>
+<td width="50%" valign="top">
+
+
+
+</td>
+</tr>
+</table>
+
+<a name="storyboard-chapter-4"></a>
+
 ## A broken scanner is never read as a secret
 
 <table width="100%">
 <tr>
 <th width="50%">
 
-**7. Then a staged scan that cannot run says so in both modes, never that it found a secret**
+**8. Then a staged scan that cannot run says so in both modes, never that it found a secret**
 
 </th>
 <th width="50%">
@@ -174,14 +182,7 @@ task betterleaks:scan-branch
 The staged scan is pointed at a config file that does not exist, so betterleaks stops before reading anything. The Docker project runs the image tagged with the version in .config/betterleaks/version, never "latest".
 Both scans print the scanner's own error, then "Betterleaks could not run (exit code 1): nothing was scanned.", and never claim a secret.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_BETTERLEAKS_CONFIG=.config/betterleaks/missing.toml task betterleaks:protect
-```
-
-</details>
+`TASK_BETTERLEAKS_CONFIG=.config/betterleaks/missing.toml task betterleaks:protect`
 
 </td>
 <td width="50%" valign="top">
@@ -207,6 +208,6 @@ task test -- --grep "@scanner-log-redaction"
 project/tests/e2e/features/02-daily-work/secret-scans.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>

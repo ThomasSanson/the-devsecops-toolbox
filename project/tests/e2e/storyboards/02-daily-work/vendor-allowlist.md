@@ -1,6 +1,6 @@
-# the framework guards what reaches the repository: clean commits and no secrets
+# the full scan skips the libraries under vendor/ and still blocks a password in the project's own code
 
-**Scenario:** the full scan skips the libraries under vendor/ and still blocks a password in the project's own code
+**Feature:** the framework guards what reaches the repository: clean commits and no secrets
 
 <a name="storyboard-result"></a>
 
@@ -31,14 +31,7 @@
 
 A project generated from the toolbox. vendor/acme/mailer stands for a library that Composer, the PHP package manager, installed there, and one of its test files holds a made-up password. The developer wrote the same line in src/mailer.php.
 
-<details>
-<summary>Command</summary>
-
-```shell
-grep -rn password src vendor
-```
-
-</details>
+`grep -rn password src vendor`
 
 </td>
 <td width="50%" valign="top">
@@ -48,14 +41,7 @@ grep -rn password src vendor
 The full scan reads every file of the project. It finds the password in src/mailer.php, line 2, prints "REDACTED" where the value was, and fails: "❌ Betterleaks detected secrets in your code!".
 The same line under vendor/ is not reported: "leaks found: 1".
 
-<details>
-<summary>Command</summary>
-
-```shell
-task betterleaks:scan-full
-```
-
-</details>
+`task betterleaks:scan-full`
 
 </td>
 </tr>
@@ -79,17 +65,10 @@ task betterleaks:scan-full
 
 [![Then the scan's config lists vendor/ and tells a project allowlist to stand on its own, never to extend it](../../screenshots/base/02-daily-work/vendor-allowlist/vendor-config.webp)](../../screenshots/base/02-daily-work/vendor-allowlist/vendor-config.webp)
 
-The file every scan of the project reads. Its allowlist, the list of paths the scan skips, names '''(^\|/)vendor/''' with the other folders that hold no code of the project's own.
+The file every scan of the project reads. Its prefilter, the list of paths the scan skips, names "(^\|/)vendor/" with the other folders that hold no code of the project's own.
 Above \[extend\], it says how a project adds paths of its own: copy this file whole, then point TASK\_BETTERLEAKS\_CONFIG and REPOSITORY\_BETTERLEAKS\_CONFIG\_FILE at the copy. It also says "Never point \`\[extend\] path\` at this file": MegaLinter already wraps this file, betterleaks follows two extends at most, and the MegaLinter scan would load no rule and pass.
 
-<details>
-<summary>Command</summary>
-
-```shell
-cat .config/betterleaks/config.toml
-```
-
-</details>
+`cat .config/betterleaks/config.toml`
 
 </td>
 <td width="50%" valign="top">
@@ -115,6 +94,6 @@ task test -- --grep "@vendor-allowlist"
 project/tests/e2e/features/02-daily-work/secret-scans.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>
