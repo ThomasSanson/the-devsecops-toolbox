@@ -14,7 +14,10 @@ set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 NODE_VERSION="${NODE_VERSION:-$(cat "$SCRIPT_DIR/version" 2>/dev/null)}"
-NVM_VERSION="${NVM_VERSION:-v0.40.1}"
+NVM_VERSION="${NVM_VERSION:-v0.42.0}"
+# SHA-256 of nvm's own install.sh at that version: change both together.
+NVM_INSTALLER_SHA256="${NVM_INSTALLER_SHA256:-0c41bdc6d7fb9aa87d07a6e2dbac8584bc0ef76d59a2bfab625a83fe36917b80}"
+TMP_DIR=""
 
 log() { printf "%s\n" "$*"; }
 
@@ -30,6 +33,7 @@ mkdir -p "$LOCK_HOME"
 if command -v flock >/dev/null 2>&1; then
   exec 9>"$LOCK_HOME/node-install.lock"
   flock 9
+  trap 'rm -rf "$TMP_DIR"' EXIT
 else
   # macOS ships no flock. mkdir either creates the folder or fails, in one
   # step, so the folder is the lock. It holds its owner's process id: a lock
@@ -44,7 +48,7 @@ else
     sleep 1
   done
   echo "$$" >"$LOCK_DIR/pid"
-  trap 'rm -rf "$LOCK_DIR"' EXIT
+  trap 'rm -rf "$LOCK_DIR" "$TMP_DIR"' EXIT
 fi
 
 retry_cmd() {
@@ -109,21 +113,31 @@ if [ ! -s "$NVM_DIR/nvm.sh" ]; then
   RAW_URL="${TASK_GITHUB_RAW_URL:-$(sed -n 's/^TASK_GITHUB_RAW_URL=//p' .env .env.dev .env.dist 2>/dev/null | head -n 1 | tr -d "\"'")}"
   RAW_URL="${RAW_URL%/}"
   NVM_INSTALLER_URL="${RAW_URL:-https://raw.githubusercontent.com}/nvm-sh/nvm/${NVM_VERSION}/install.sh"
-  if ! retry_cmd "curl -fsSL '${NVM_INSTALLER_URL}' -o /tmp/nvm-install.sh"; then
+  # A private folder: in /tmp itself, another account of the machine could put
+  # its own file under the name this script is about to run.
+  TMP_DIR="$(mktemp -d)"
+  NVM_INSTALLER="$TMP_DIR/nvm-install.sh"
+  if ! retry_cmd "curl -fsSL '${NVM_INSTALLER_URL}' -o '${NVM_INSTALLER}'"; then
     log "Error: Failed to download nvm installer."
+    exit 1
+  fi
+  # macOS ships shasum, not sha256sum.
+  CHECK="sha256sum -c"
+  command -v sha256sum >/dev/null 2>&1 || CHECK="shasum -a 256 -c"
+  if ! echo "$NVM_INSTALLER_SHA256  $NVM_INSTALLER" | $CHECK - >/dev/null 2>&1; then
+    log "Error: the nvm installer is not the expected file (SHA-256 mismatch). It was not run."
+    log "For another NVM_VERSION, set NVM_INSTALLER_SHA256 to the SHA-256 of its install.sh."
     exit 1
   fi
   if [ -n "$RAW_URL" ]; then
     # The nvm installer downloads nvm-exec and bash_completion from
     # raw.githubusercontent.com and clones github.com in its default git mode:
     # point it at the mirror and use its script mode, which only downloads files.
-    sed -i.bak "s#https://raw.githubusercontent.com#${RAW_URL}#g" /tmp/nvm-install.sh
-    rm -f /tmp/nvm-install.sh.bak
-    METHOD=script bash /tmp/nvm-install.sh >/dev/null
+    sed -i.bak "s#https://raw.githubusercontent.com#${RAW_URL}#g" "$NVM_INSTALLER"
+    METHOD=script bash "$NVM_INSTALLER" >/dev/null
   else
-    bash /tmp/nvm-install.sh >/dev/null
+    bash "$NVM_INSTALLER" >/dev/null
   fi
-  rm -f /tmp/nvm-install.sh
 fi
 
 # nvm.sh expects some vars to exist; relax -u while sourcing.
