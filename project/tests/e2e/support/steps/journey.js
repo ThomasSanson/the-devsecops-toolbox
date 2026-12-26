@@ -2187,7 +2187,9 @@ storyboardStep(Then, 'once .env.dist names a GitHub mirror, the same six install
 })
 
 // Both sentences below take nvm off first, so the node installer downloads its
-// installer again. The machine is checked before the card is taken.
+// installer again. They run it in the terminal only: the mirror lives in this
+// process, and a synchronous docker exec would keep it from answering. The
+// screen and the machine are checked before the card is taken.
 const NODE_AGAIN = 'rm -rf ~/.nvm; .config/node/install.sh >/tmp/node.log 2>&1; echo "exit code: $?"; tail -n 3 /tmp/node.log'
 const PLANTED_FILE = `stat -c '%U owns %n' /tmp/nvm-install.sh; ${NODE_AGAIN}`
 const NODE_VERSIONS = [[/\d+\.\d+\.\d+/g, '<version>']]
@@ -2195,20 +2197,20 @@ const NODE_VERSIONS = [[/\d+\.\d+\.\d+/g, '<version>']]
 storyboardStep(Then, 'when another account has left its own file at /tmp/nvm-install.sh, the node installer leaves it alone and still installs node', async () => {
   const planted = execInContainer(global.journeyContainer, "su -s /bin/sh nobody -c 'echo touch /tmp/planted-ran >/tmp/nvm-install.sh'", { user: 'root' })
   if (planted.exitCode !== 0) throw new Error(`Failed to leave the other account's file:\n${planted.output}`)
-  const installed = onMachine(`cd ${PROJECT_DIR} && ${NODE_AGAIN}; test -s ~/.nvm/nvm.sh && test ! -e /tmp/planted-ran`)
-  if (installed.exitCode !== 0 || !installed.output.includes('exit code: 0')) {
-    throw new Error(`Expected node to install next to another account's /tmp/nvm-install.sh:\n${installed.output}`)
-  }
-  const screen = await terminalCard(I, 'planted-file', PLANTED_FILE, { mask: NODE_VERSIONS })
-  assertLogSays(screen, ['nobody owns /tmp/nvm-install.sh', 'exit code: 0', 'node installed successfully'])
+  await clearTerminal(I)
+  await typeCommandAndWait(I, PLANTED_FILE)
+  assertLogSays(await terminalScreenText(I), ['nobody owns /tmp/nvm-install.sh', 'exit code: 0', 'node installed successfully'])
+  const installed = onMachine('test -s ~/.nvm/nvm.sh && test ! -e /tmp/planted-ran')
+  if (installed.exitCode !== 0) throw new Error('Expected nvm installed and nothing of the other account run')
+  await addStoryboardFrame(I, await captureTerminalFrame(I, 'planted-file', { fromMarker: PLANTED_FILE.slice(0, 40), mask: NODE_VERSIONS }))
 })
 
 storyboardStep(Then, 'when the mirror serves a changed nvm installer, the node installer refuses it and runs none of it', async () => {
   global.journeyMirror.alter('raw/nvm-sh/nvm/', '\ntouch /tmp/altered-ran\n')
-  const refused = onMachine(`cd ${PROJECT_DIR} && ${NODE_AGAIN}; test ! -e /tmp/altered-ran && test ! -e ~/.nvm/nvm.sh`)
-  if (refused.exitCode !== 0 || !refused.output.includes('exit code: 1')) {
-    throw new Error(`Expected the changed nvm installer to be refused and not run:\n${refused.output}`)
-  }
-  const screen = await terminalCard(I, 'altered-installer', NODE_AGAIN, { mask: NODE_VERSIONS })
-  assertLogSays(screen, ['exit code: 1', 'SHA-256 mismatch', 'It was not run.'])
+  await clearTerminal(I)
+  await typeCommandAndWait(I, NODE_AGAIN)
+  assertLogSays(await terminalScreenText(I), ['exit code: 1', 'SHA-256 mismatch', 'It was not run.'])
+  const refused = onMachine('test ! -e /tmp/altered-ran && test ! -e ~/.nvm/nvm.sh')
+  if (refused.exitCode !== 0) throw new Error('Expected nothing of the changed nvm installer to run')
+  await addStoryboardFrame(I, await captureTerminalFrame(I, 'altered-installer', { fromMarker: NODE_AGAIN.slice(0, 40), mask: NODE_VERSIONS }))
 })
