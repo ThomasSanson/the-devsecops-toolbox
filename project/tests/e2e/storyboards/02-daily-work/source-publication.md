@@ -1,6 +1,6 @@
-# Publishing the source of a private project, without the parts that must stay private
+# The source reaches the public project only after an owner approved the exact list of files
 
-**Scenario:** The source reaches the public project only after an owner approved the exact list of files
+**Feature:** Publishing the source of a private project, without the parts that must stay private
 
 <a name="storyboard-result"></a>
 
@@ -36,14 +36,7 @@
 The private project's page on GitLab. The padlock next to its name says it is private: only the team can open it. That is deliberate, because it holds deployment files and a key that must never be public.
 The file list shows what is at stake. The project's own src/ sits next to deploy/ and the framework's files. Some of it may leave and some of it must not, and the whole story is about telling the two apart.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>`
 
 </td>
 <td width="50%" valign="top">
@@ -53,14 +46,7 @@ http://gitlab/<lambda-user>/<project>
 .config/publication/allowlist, the file that decides what may leave, opened on GitLab. It names the README at the root and everything under src/. Whatever it does not name never leaves, so deploy/ stays private without anyone having to say so.
 The leading slash matters. These are gitignore patterns, where a bare name matches at any depth: plain "README.md" would also publish every README buried in a subfolder.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/blob/main/.config/publication/allowlist
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/blob/main/.config/publication/allowlist`
 
 </td>
 </tr>
@@ -87,14 +73,7 @@ http://gitlab/<lambda-user>/<project>/-/blob/main/.config/publication/allowlist
 The same page for the file beside it, the denylist. Its one line, src/internal/, takes that folder back out of the allowed src/, and the denylist always wins.
 In the Files panel, denylist.base is the framework's own floor: private keys, .env files, terraform state. A project can add to it with its own denylist, never take from it.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/blob/main/.config/publication/denylist
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/blob/main/.config/publication/denylist`
 
 </td>
 <td width="50%" valign="top">
@@ -130,14 +109,7 @@ http://gitlab/<lambda-user>/<project>/-/blob/main/.config/publication/denylist
 The push started a pipeline on the main branch, and this is its publish-source job. It stopped: three paths would become public for the first time, and it names all three.
 The reason is the line under them: "Nobody has approved that list, so nothing was published." A pattern matching a file is not enough. A person has to have looked at the list first.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/jobs/<id>
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/jobs/<id>`
 
 </td>
 <td width="50%" valign="top">
@@ -147,14 +119,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<id>
 The public project, the place the source is published to, as GitLab shows it right now. The globe next to its name says anyone can read it, and the page says "The repository for this project is empty". Not one file was pushed.
 That is the point of the refusal. Once a file is public it stays public: people clone, forks exist, search engines keep a copy. So the pipeline stops before the push, never after it.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>-public
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>-public`
 
 </td>
 </tr>
@@ -181,14 +146,7 @@ http://gitlab/<lambda-user>/<project>-public
 Instead of publishing, the job opened this merge request on the private project. Its description names the owners, so GitLab notifies them, and the question waits at the bottom as an open thread: "Do these paths become public? Resolve this thread to say yes."
 The box in the middle is GitLab's own: "Merge blocked", because open threads must be resolved. Until somebody resolves that thread, this merge request cannot go in. GitLab enforces that itself, on the free tier.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/merge_requests/1
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/merge_requests/1`
 
 </td>
 <td width="50%" valign="top">
@@ -198,14 +156,7 @@ http://gitlab/<lambda-user>/<project>/-/merge_requests/1
 The Changes tab of the same merge request is where the decision is made. One file changed, .config/publication/manifest, with three added lines, and those three lines are exactly the three paths that would become public.
 So approving means reading a diff of file names. Nothing to install and nothing to run: whoever reviews this sees the publication itself, line by line.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/merge_requests/1/diffs
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/merge_requests/1/diffs`
 
 </td>
 </tr>
@@ -237,14 +188,7 @@ The same merge request after the developer resolved the thread and merged it. Gi
 That is as far as GitLab goes on the free tier. It makes sure somebody answered the question. It cannot require that the somebody is one of the people the project trusts with this decision.
 The project merges fast-forward, the default of the toolbox. No merge commit is written, so the merge adds one line to the activity, "merged", in the same place on every run.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/merge_requests/1
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/merge_requests/1`
 
 </td>
 <td width="50%" valign="top">
@@ -254,14 +198,7 @@ http://gitlab/<lambda-user>/<project>/-/merge_requests/1
 The merge started a new pipeline on the main branch, and the publish-source job refuses again. This time it says why in one line: the list was signed off by "lambda", who is not an owner.
 Under it, the job names the file that decides, .config/publication/owners, and who is in it. GitLab checks that the thread was resolved. The toolbox checks who resolved it, and that second check is what makes the sign-off mean something.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/jobs/<id>
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/jobs/<id>`
 
 </td>
 </tr>
@@ -288,14 +225,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<id>
 The same merge request page, at the same size, after an owner reopened the thread and resolved it again. The thread now says it was resolved by Publication Owner, and the owner's own "resolved all threads" closes the activity.
 Nothing else moved. Same merge request, same three paths. The only thing that changed is who put their name on it.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/merge_requests/1
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/merge_requests/1`
 
 </td>
 <td width="50%" valign="top">
@@ -305,14 +235,7 @@ http://gitlab/<lambda-user>/<project>/-/merge_requests/1
 The pipeline runs once more on the same commit, and this time the publish-source job goes through. It says what it did: approved by publication-owner in merge request !1, "Publishing 3 files, withholding 2", then "Pushed main as 1.4.0" to the public project.
 The test starts this pipeline itself, because an answer on a merge request that is already merged pushes nothing. The job reads the current approval every time it runs.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/jobs/<id>
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/jobs/<id>`
 
 </td>
 </tr>
@@ -339,14 +262,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<id>
 The public project's files, with every folder unfolded in the Files panel on the left: README.md, src/app.js and src/server/http.js. That is the whole public tree, and its last commit is "publish 1.4.0".
 What is missing matters as much. No deploy/, no src/internal/, no src/certs/ with its key. They were filtered out before the push, not deleted after it, so they were never public for a second.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>-public/-/tree/main
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>-public/-/tree/main`
 
 </td>
 <td width="50%" valign="top">
@@ -356,14 +272,7 @@ http://gitlab/<lambda-user>/<project>-public/-/tree/main
 The whole history of the public project: one commit, "publish 1.4.0", authored by DevSecOps Toolbox rather than by a person.
 Each release adds exactly one commit, so the public history reads as a publication log, and a file that was held back was never in it to be found later.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>-public/-/commits/main
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>-public/-/commits/main`
 
 </td>
 </tr>
@@ -394,14 +303,7 @@ http://gitlab/<lambda-user>/<project>-public/-/commits/main
 A developer pushes src/server/token-store.js to the main branch. No list changed: the allowlist has named src/ all along, so the new file matches it.
 The publish-source job still refuses, names that one file and opens merge request !2 to ask the owners. A file that lands in a folder that is already public waits for its own yes.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/jobs/<id>
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/jobs/<id>`
 
 </td>
 <td width="50%" valign="top">
@@ -411,14 +313,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<id>
 Next, a developer commits staging mailer credentials into src/app.js, a file that has been public since the first release. The pipeline's first job, publication:scan, reads what would become public and finds the password: rule generic-password, path src/app.js, line 7. The log prints "REDACTED" where the password and the user name were, because everyone on the private project can read it.
 Under Related jobs on the right, publish-source never started: it waits on the scan. The approval answers "may this file be public", the scan answers "is there a secret in it", and both have to say yes.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/jobs/<id>
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/jobs/<id>`
 
 </td>
 </tr>
@@ -445,14 +340,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<id>
 The developer runs the same scan in their copy of the project, on a machine where betterleaks is not installed: the first command says so. The publication then runs the scanner from its Docker image instead.
 It stops on the same finding, rule generic-password, path src/app.js, line 7, and prints "REDACTED" there too. The scan still fails, so nothing can be published from this machine either.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task publication:scan
-```
-
-</details>
+`task publication:scan`
 
 </td>
 <td width="50%" valign="top">
@@ -462,14 +350,7 @@ task publication:scan
 The developer then switches the scan off for one run, with TASK\_PUBLICATION\_SCAN\=off. The scan says it was skipped and fails: nothing was scanned, so it cannot say that no secret was found.
 The second command starts the publication the way a pipeline does: CI\=true is what GitLab sets in every job. It refuses at once, because a pipeline publishes only what it scanned.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_PUBLICATION_SCAN=off task publication:scan
-```
-
-</details>
+`TASK_PUBLICATION_SCAN=off task publication:scan`
 
 </td>
 </tr>
@@ -496,14 +377,7 @@ TASK_PUBLICATION_SCAN=off task publication:scan
 Two more scans that never get to the files. In the first, Docker is installed but cannot be reached: DOCKER\_HOST points at a socket that does not exist. The scan says it cannot run here.
 The second reads its rules from broken.toml, a scanner configuration missing its closing bracket. betterleaks stops on it with "unable to load config", and the scan says it did not finish. Both fail, and neither one says that a secret was found, or that none was.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_PUBLICATION_SCAN_CONFIG=broken.toml task publication:scan
-```
-
-</details>
+`TASK_PUBLICATION_SCAN_CONFIG=broken.toml task publication:scan`
 
 </td>
 <td width="50%" valign="top">
@@ -513,14 +387,7 @@ TASK_PUBLICATION_SCAN_CONFIG=broken.toml task publication:scan
 Last, the same scan of release 1.4.0, the three files the public project holds today: TASK\_PUBLICATION\_SOURCE\_REF names the tag. betterleaks reads them to the end, "scanned \~289 bytes", and finds nothing.
 This is the only run on this machine that says "No secret found in what would become public", and the only one that passes.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_PUBLICATION_SOURCE_REF=1.4.0 task publication:scan
-```
-
-</details>
+`TASK_PUBLICATION_SOURCE_REF=1.4.0 task publication:scan`
 
 </td>
 </tr>
@@ -547,14 +414,7 @@ TASK_PUBLICATION_SOURCE_REF=1.4.0 task publication:scan
 The public project's src/app.js, as anyone on the internet would open it. It is still the three lines of release 1.4.0: no mailer and no password. In the Files panel, server/ holds only http.js, so token-store.js never arrived either.
 The last commit is still "publish 1.4.0". What gets published is what an owner approved, file by file, and what the scan let through, never what a pattern happened to match.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>-public/-/blob/main/src/app.js
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>-public/-/blob/main/src/app.js`
 
 </td>
 <td width="50%" valign="top">
@@ -590,14 +450,7 @@ http://gitlab/<lambda-user>/<project>-public/-/blob/main/src/app.js
 The private project's CI/CD variables, in GitLab's settings. TASK\_PUBLICATION\_TOKEN and TASK\_PUBLICATION\_SOURCE\_TOKEN have held the two tokens since the first chapter, and every pipeline of this story used them. Each one carries only the Expanded label: neither Masked nor Protected.
 Without Masked, GitLab does not hide the value when a job log prints it. Without Protected, a pipeline on any branch receives the token, not only the pipelines of the main branch.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/settings/ci_cd
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/settings/ci_cd`
 
 </td>
 <td width="50%" valign="top">
@@ -607,14 +460,7 @@ http://gitlab/<lambda-user>/<project>/-/settings/ci_cd
 The developer runs task publication:doctor, the command that checks the setup, with their own GitLab token in the environment. It reads both variables on GitLab and says what is wrong with each one: "is stored, but neither masked nor protected".
 Everything else is in place, the nightly schedule included. The doctor counts "2 things to settle", and task ends on "exit status 1": a script that runs the doctor stops here as well.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task publication:doctor
-```
-
-</details>
+`task publication:doctor`
 
 </td>
 </tr>
@@ -640,14 +486,7 @@ task publication:doctor
 
 The same settings page after the developer edited both variables and ticked Masked and Protected on each one. Both now carry the two labels, and their values did not change.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/settings/ci_cd
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/settings/ci_cd`
 
 </td>
 <td width="50%" valign="top">
@@ -657,14 +496,7 @@ http://gitlab/<lambda-user>/<project>/-/settings/ci_cd
 The doctor again. Every line is a ✅ and the run ends on "Nothing missing", with no exit status: it passed.
 The second run empties TASK\_PUBLICATION\_SOURCE\_TOKEN, so the doctor has no token for GitLab. It says "GitLab was not asked about the two tokens and the nightly check", and ends on "exit status 3" instead of a yes: it cannot know.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_PUBLICATION_SOURCE_TOKEN= task publication:doctor
-```
-
-</details>
+`TASK_PUBLICATION_SOURCE_TOKEN= task publication:doctor`
 
 </td>
 </tr>
@@ -685,6 +517,6 @@ task test -- --grep "@source-publication"
 project/tests/e2e/features/02-daily-work/source-publication.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>

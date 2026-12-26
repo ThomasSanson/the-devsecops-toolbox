@@ -1,6 +1,6 @@
-# Betterleaks keeps a detected secret out of the CI log, and shows more only on the developer's machine
+# the CI log prints REDACTED, and the developer's own terminal shows more on request
 
-**Scenario:** the CI log prints REDACTED, and the developer's own terminal shows more on request
+**Feature:** Betterleaks keeps a detected secret out of the CI log, and shows more only on the developer's machine
 
 <a name="storyboard-result"></a>
 
@@ -36,14 +36,7 @@
 GitLab shows the generated .config/betterleaks/Taskfile.yml on the main branch. Line 8, highlighted, sets TASK\_BETTERLEAKS\_REDACT to "100" unless the developer gives another value.
 The number is the share of a detected value, in percent, that a Betterleaks scan hides from its output. The test also checks that all six scans (full, staged and branch, each in a container or from the binary) receive 100.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/blob/main/.config/betterleaks/Taskfile.yml#L8
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/blob/main/.config/betterleaks/Taskfile.yml#L8`
 
 </td>
 <td width="50%" valign="top">
@@ -79,14 +72,7 @@ http://gitlab/<lambda-user>/<project>/-/blob/main/.config/betterleaks/Taskfile.y
 A developer commits a made-up password in src/service.js on a new branch and pushes it. GitLab shows the file on the branch feature/synthetic-password, the whole value on line 1.
 Hiding a value protects what a scan prints, not the repository: the password stays in the file until someone removes it.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/blob/feature/synthetic-password/src/service.js
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/blob/feature/synthetic-password/src/service.js`
 
 </td>
 <td width="50%" valign="top">
@@ -96,14 +82,7 @@ http://gitlab/<lambda-user>/<project>/-/blob/feature/synthetic-password/src/serv
 The developer opens a merge request. Its pipeline runs the generated code:betterleaks job, with no setting changed, and the job fails. GitLab shows the job page, its log scrolled to what the scan found.
 The finding names the rule generic-password, the file src/service.js and line 1, and prints "REDACTED" where the password was. Everyone on the project can read this log, so the value stays out of it.
 
-<details>
-<summary>Command</summary>
-
-```shell
-http://gitlab/<lambda-user>/<project>/-/jobs/<job-id>
-```
-
-</details>
+`http://gitlab/<lambda-user>/<project>/-/jobs/<job-id>`
 
 </td>
 </tr>
@@ -133,14 +112,7 @@ http://gitlab/<lambda-user>/<project>/-/jobs/<job-id>
 
 To see what was caught, the developer runs the same scan in their clone, with TASK\_BETTERLEAKS\_REDACT\=25 in the environment. The scan hides the last quarter of the value: line 1 shows the first 12 of its 16 characters, then "...". The scan still fails.
 
-<details>
-<summary>Command</summary>
-
-```shell
-TASK_BETTERLEAKS_REDACT=25 task betterleaks:scan-branch
-```
-
-</details>
+`TASK_BETTERLEAKS_REDACT=25 task betterleaks:scan-branch`
 
 </td>
 <td width="50%" valign="top">
@@ -150,14 +122,7 @@ TASK_BETTERLEAKS_REDACT=25 task betterleaks:scan-branch
 The same scan with TASK\_BETTERLEAKS\_REDACT\=0 after the command hides nothing: line 1 shows the whole value.
 Both runs stay on this machine: nothing is committed and nothing reaches GitLab. The test also checks that all six scans accept both ways of setting the value.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task betterleaks:scan-branch TASK_BETTERLEAKS_REDACT=0
-```
-
-</details>
+`task betterleaks:scan-branch TASK_BETTERLEAKS_REDACT=0`
 
 </td>
 </tr>
@@ -178,6 +143,6 @@ task test -- --grep "@betterleaks-redact-config"
 project/tests/e2e/features/02-daily-work/betterleaks-redact.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>

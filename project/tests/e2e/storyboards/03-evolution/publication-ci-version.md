@@ -1,6 +1,6 @@
-# A toolbox release moves its CI files to the new toolbox image
+# A toolbox version bump moves both of its CI files to the new toolbox image
 
-**Scenario:** A toolbox version bump moves both of its CI files to the new toolbox image
+**Feature:** A toolbox release moves its CI files to the new toolbox image
 
 <a name="storyboard-result"></a>
 
@@ -32,14 +32,7 @@
 Off camera, a throwaway copy of the toolbox, set to release 1.0.0 in its four version places so the picture never moves when the toolbox releases. One fix commit lands on its main branch, then the version bump that task release runs, here without the changelog. Before bumping, commitizen checks that both image lines hold 1.0.0, and refuses otherwise.
 On screen, the bump commit as GitLab received it. The image line of .gitlab-ci.yml, the full pipeline, and the one of .config/publication/gitlab-ci.yml, the publication update job, move from 1.0.0 to 1.0.1, together with VERSION and cz.yaml.
 
-<details>
-<summary>Command</summary>
-
-```shell
-task commitizen:bump TASK_COMMITIZEN_BUMP_YES=true TASK_COMMITIZEN_BUMP_DRY_RUN=false
-```
-
-</details>
+`task commitizen:bump TASK_COMMITIZEN_BUMP_YES=true TASK_COMMITIZEN_BUMP_DRY_RUN=false`
 
 </td>
 <td width="50%" valign="top">
@@ -65,6 +58,6 @@ task test -- --grep "@publication-ci-version"
 project/tests/e2e/features/03-evolution/version-pins.feature
 ```
 
-Every frame is its own pixel baseline (tolerance: 0).
+Each screenshot is compared pixel by pixel with a reviewed reference image (tolerance: 0).
 
 </details>
