@@ -1,4 +1,4 @@
-const { freshRequest, freshGet, freshPost, freshPut, freshDelete } = require('./http')
+const { freshGet, freshPost, freshPut, freshDelete } = require('./http')
 const { runCommand, composeService } = require('./docker')
 
 const BASE_URL = 'http://gitlab:80' // DevSkim: ignore DS137138 -- Isolated test GitLab; never a deployed application endpoint.
@@ -461,29 +461,36 @@ async function getPipelineTestReport (projectName, pipelineId, headers) {
 module.exports.getPipelineTestReport = getPipelineTestReport
 
 /**
- * Open a merge request right after a push. GitLab only learns a pushed branch
- * once a background job has refreshed its branch-name cache: until then it
- * refuses the merge request with "source_branch does not exist", although a
- * GET on the branch already answers, read straight from the repository. HEAD
- * on that endpoint reads the cache, the very check the merge request runs:
- * wait on it, as .config/glab/init-merge-request.sh does, then still retry
- * that one answer until timeoutMs. Returns the last response.
+ * Wait until GitLab has taken in the last push of a branch. A background job
+ * does it: it refreshes the branch names, looks for the merge requests of the
+ * branch, and only then records the push event. A merge request opened before
+ * that look is refused ("source_branch does not exist"), or counted twice: the
+ * push starts a pipeline for it beside the one its opening starts, and its
+ * activity can say "restored source branch". Neither ever goes away, so no
+ * later wait can correct the page. Once the event is there, none can happen.
  */
-async function createMergeRequestWhenBranchExists (projectName, payload, headers, { timeoutMs = 60000 } = {}) {
+async function waitPushTakenIn (projectName, branch, headers, { timeoutMs = 120000 } = {}) {
+  const project = `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}`
   const deadline = Date.now() + timeoutMs
-  const branch = `${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/repository/branches/` +
-    encodeURIComponent(payload.source_branch)
-  while ((await freshRequest('HEAD', branch, { headers })).status !== 204 && Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 1000))
-  }
   for (;;) {
-    const response = await createMergeRequest(projectName, payload, headers)
-    const errors = response.data?.message
-    const missingSource = response.status === 400 && Object.keys(errors || {}).length === 1 &&
-      String(errors.source_branch) === 'does not exist'
-    if (!missingSource || Date.now() > deadline) return response
+    const head = (await freshGet(`${project}/repository/branches/${encodeURIComponent(branch)}`, headers)).data?.commit?.id
+    const events = (await freshGet(`${project}/events?action=pushed`, headers)).data
+    if (head && Array.isArray(events) &&
+      events.some(({ push_data: push }) => push?.ref === branch && push.commit_to === head)) return
+    if (Date.now() > deadline) {
+      throw new Error(`GitLab never recorded the push of ${branch} (${head}) in ${projectName}: ${JSON.stringify(events)}`)
+    }
     await new Promise(resolve => setTimeout(resolve, 1000))
   }
+}
+
+/**
+ * Open a merge request right after a push, once GitLab has taken that push in:
+ * it gets ONE pipeline. Returns the response.
+ */
+async function createMergeRequestWhenBranchExists (projectName, payload, headers) {
+  await waitPushTakenIn(projectName, payload.source_branch, headers)
+  return createMergeRequest(projectName, payload, headers)
 }
 
 module.exports.createMergeRequestWhenBranchExists = createMergeRequestWhenBranchExists
