@@ -2,6 +2,17 @@
 
 # Changelog
 
+## 26.4.9 (2026-12-27)
+
+### Fix
+
+- **no-cheat**: read the update flag in env files and images, and an inline threshold
+- **no-cheat**: refuse a change that turns the image comparison off
+
+### Perf
+
+- **no-cheat**: try the update-mode rule on the lines that name the flag only
+
 ## 26.4.8 (2026-12-27)
 
 ### Fix
