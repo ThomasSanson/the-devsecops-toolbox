@@ -84,6 +84,7 @@ exports.config = {
       './support/steps/init-baseline.js',
       './support/steps/first-run-help.js',
       './support/steps/release-toggle.js',
+      './support/steps/sarif-provenance.js',
       './support/steps/retired-linters.js',
       './support/steps/osv-scope.js',
       './support/steps/report-permissions.js',

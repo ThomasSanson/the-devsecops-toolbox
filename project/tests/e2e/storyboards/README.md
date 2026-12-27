@@ -57,6 +57,10 @@ Read the acts in order and you follow one developer from an empty project all th
 - [**retired-linters**](02-daily-work/retired-linters.md): On a GitLab project, a framework update stops at a MegaLinter settings file that links outside the project, has a typo or is read-only: it names the file and changes nothing. Back on what GitLab holds, it arrives as a merge request that removes only the retired linters and keeps every comment and control. Asking again changes nothing.
   Chapters: A settings file linked outside the project stops the update · A settings file with a typo stops the update · A read-only settings file stops the update · Back on what GitLab holds, the update arrives as a clean merge request.
   Replay: `task project:test:e2e -- --grep "@retired-linters"`
+- [**sarif-provenance**](02-daily-work/sarif-provenance.md): A generated project whose Git remote carries fake credentials runs the native MegaLinter task. DevSkim still reports the insecure transport, and the published SARIF reports keep the repository address without its credentials, whether the scan fails or passes.
+  Replay: `task project:test:e2e -- --grep "@sarif-provenance"`
+- [**sarif-provenance-error**](02-daily-work/sarif-provenance-error.md): When the report cleanup fails, the native MegaLinter task fails too and publishes no report folder, so the raw credentials stay out of the artifacts.
+  Replay: `task project:test:e2e -- --grep "@sarif-provenance-error"`
 - [**lychee-settings**](02-daily-work/lychee-settings.md): A framework update adds an accept list to the lychee settings, where the project already wrote its own. The update leaves one list holding both, so lychee still reads its settings and checks the links, and the project's own address stays in a file of its own that no update touches.
   Replay: `task project:test:e2e -- --grep "@lychee-settings"`
 - [**framework-dependencies**](02-daily-work/framework-dependencies.md): The toolbox's own OSV scan reads its shipped dependency lockfiles and reports no known vulnerabilities.

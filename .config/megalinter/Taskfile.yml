@@ -82,7 +82,7 @@ tasks:
       # not the files of the repository.
       CKV_GITLAB_CONFIG_FETCH_DATA: "false"
     cmds:
-      - /bin/bash /entrypoint.sh
+      - bash .config/megalinter/ci.sh
 
   docker:
     desc: 🐳 Run MegaLinter for comprehensive code analysis

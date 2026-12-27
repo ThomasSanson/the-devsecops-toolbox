@@ -161,6 +161,25 @@ Feature: a freshly generated project passes its own quality gate
     # Copy: task devsecops:update
     And asking for the update a second time leaves nothing to change
 
+  @sarif-provenance
+  Scenario: native security reports remove repository credentials without hiding findings
+    # Note: A generated project uses a remote URL with deliberately fake credentials and an insecure transport fixture.
+    # Copy: git remote -v ; cat project/transport.js project/quality.yml
+    Given a generated project has fake repository credentials and an insecure transport
+    # Note: The real CI Task runs inside the MegaLinter image. DevSkim rejects HTTP, and both native and combined SARIF reports keep the finding without repository credentials.
+    # Copy: task megalinter:ci
+    When the native security task rejects the transport without publishing credentials
+    # Note: Correct only the transport. The same Task succeeds, and its actual SARIF reports keep clean repository provenance.
+    # Copy: task megalinter:ci
+    Then correcting the transport keeps clean repository provenance in passing reports
+
+  @sarif-provenance-error
+  Scenario: a failed report cleanup keeps raw credentials out of published artifacts
+    # Note: The generated project again uses deliberately fake repository credentials.
+    Given a generated project has fake repository credentials and an insecure transport
+    # Note: A real post-scan command creates a directory with a SARIF suffix. Cleanup must refuse it without leaving authenticated reports in the published directory.
+    When a native scan produces an invalid SARIF entry that must not be published
+
   # A framework update must leave lychee, the link checker, able to read its
   # own settings. A project generated before the toolbox accepted status codes
   # of its own wrote its accept list in the toolbox's lychee file, the only
