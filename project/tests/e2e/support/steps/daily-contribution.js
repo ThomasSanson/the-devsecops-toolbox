@@ -409,6 +409,25 @@ async function assertMainPipelineGreen (rootHeaders, svc) {
   }
 }
 
+// The merged page can still say "Pipeline running" for main after the API has
+// said success: reload it until it says "Pipeline passed" (the box above reads
+// "Merge request pipeline passed", in lower case). The test job also exposes
+// its artifacts (expose_as): each pipeline box shows "Loading artifacts" and
+// asks again every 3 s until a GitLab background job has listed them.
+function mergedPageShowsFinalPipelines () {
+  return I.usePlaywrightTo('wait for the final pipelines', async ({ page }) => {
+    for (let attempt = 1; ; attempt++) {
+      const shown = await page.waitForFunction(() => {
+        const text = document.body.innerText
+        return text.includes('Deleted the source branch') && text.includes('Pipeline passed') && !text.includes('Loading artifacts')
+      }, null, { timeout: 30000 }).then(() => true, () => false)
+      if (shown) return
+      if (attempt === 4) throw new Error('The merged page never displayed "Pipeline passed" for main with its artifacts loaded')
+      await page.reload()
+    }
+  })
+}
+
 storyboardStep(When, "the merge request's pipeline passes and the developer merges it into the main branch", async () => {
   const rootHeaders = await getRootHeaders()
   const svc = global.dailyRunner && global.dailyRunner.svc
@@ -416,14 +435,11 @@ storyboardStep(When, "the merge request's pipeline passes and the developer merg
   await mergeAndWaitForBranchDeletion(rootHeaders)
   await assertMainPipelineGreen(rootHeaders, svc)
 
-  // The test job exposes its artifacts (expose_as): each pipeline box shows
-  // "Loading artifacts" and asks again every 3 s until a GitLab background
-  // job has listed them. The card waits for that answer, as a reader would.
   await gitlabFrame(I, 'merged-into-main', gitlabUrl.mr(PROJECT_NAME, global.dailyMrIid), {
     waitText: 'Deleted the source branch',
     hide: ['ul.main-notes-list'],
     textMasks: [ISSUE_REF_KEEP],
-    prepare: () => I.waitForFunction(() => !document.body.innerText.includes('Loading artifacts'), 30)
+    prepare: mergedPageShowsFinalPipelines
   })
   // Twins: the change is on the main branch and the issue is closed.
   const readme = String(await getRepositoryFile(PROJECT_NAME, 'README.md', 'main', rootHeaders)).trim()
