@@ -1,4 +1,5 @@
 const assert = require('assert/strict')
+const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
 const { execFileSync, spawnSync } = require('child_process')
@@ -71,6 +72,8 @@ class SarifReportPage {
         assert.ok(findings[0].locations[0].physicalLocation.artifactLocation.uri.endsWith('project/transport.js'))
       }
     }
+    assert.deepEqual(this.filesHolding(remote.password, '/workspace/megalinter-reports'), [],
+      'No published file, scanner logs included, may hold the credentials')
     const directory = path.join(__dirname, '../_output/sarif-provenance', corrected ? 'passing' : 'failing')
     fs.mkdirSync(directory, { recursive: true })
     for (const file of REPORTS) {
@@ -91,7 +94,36 @@ class SarifReportPage {
     const published = spawnSync('docker', ['exec', this.container, 'test', '-e',
       '/workspace/megalinter-reports'], { encoding: 'utf8' })
     assert.equal(published.status, 1, 'A failed cleanup must leave no raw artifact directory to publish')
+    this.checkScannersSkipRawReports()
     return result.stdout + result.stderr
+  }
+
+  filesHolding (text, folder) {
+    const found = spawnSync('docker', ['exec', this.container, 'grep', '-rlF', '-e', text, folder],
+      { encoding: 'utf8', timeout: 60000 })
+    assert.ok([0, 1].includes(found.status), 'The search must complete: ' + found.stderr)
+    return found.stdout.split('\n').filter(file => file && !file.startsWith('/workspace/.git/'))
+  }
+
+  // The refused scan leaves its raw reports in place: a secret scanner that
+  // read them would copy the credentials into its own, published, log.
+  checkScannersSkipRawReports () {
+    const raw = this.filesHolding(remote.password, '/workspace')
+    assert.ok(raw.length, 'The refused scan must leave its raw reports to check')
+    const token = ['glpat', crypto.randomBytes(10).toString('hex')].join('-')
+    const secretsFoundWith = file => {
+      this.command('docker', ['exec', this.container, 'sh', '-c', 'printf "token: %s\\n" "$1" > "$2"', 'probe', token, file])
+      const scan = spawnSync('docker', ['exec', this.container, 'betterleaks', 'dir', '--redact', '--no-banner',
+        '--config', '.config/betterleaks/config.toml', '.'], { encoding: 'utf8', timeout: 120000 })
+      this.command('docker', ['exec', this.container, 'rm', file])
+      assert.ok([0, 1].includes(scan.status), 'The secret scan must complete: ' + scan.stderr)
+      return scan.status === 1
+    }
+    assert.ok(secretsFoundWith('/workspace/project/probe.txt'), 'The secret scan must find a token in the project')
+    for (const report of raw) {
+      assert.equal(secretsFoundWith(path.posix.join(path.posix.dirname(report), 'probe.txt')), false,
+        'The secret scan must not read the raw reports: ' + report)
+    }
   }
 
   cleanup () {

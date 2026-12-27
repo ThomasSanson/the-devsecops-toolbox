@@ -2,8 +2,11 @@
 set -euo pipefail
 
 published_reports="$REPORT_OUTPUT_FOLDER"
-export REPORT_OUTPUT_FOLDER="$published_reports.private"
+# Raw reports hold the repository credentials until the cleanup below. Every
+# scanner already skips a folder of this name, so none copies them into a log.
+export REPORT_OUTPUT_FOLDER="$PWD/.cache/megalinter-reports"
 rm -rf -- "$published_reports" "$REPORT_OUTPUT_FOLDER"
+mkdir -p -- "${REPORT_OUTPUT_FOLDER%/*}"
 
 scan_status=0
 /bin/bash /entrypoint.sh || scan_status=$?
