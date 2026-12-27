@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 26.4.8 (2026-12-27)
+
+### Fix
+
+- **release-lock**: search the release tasks without a pipe that can break
+- **tdd**: refuse a missing reference image as a real failure
+
 ## 26.4.7 (2026-12-27)
 
 ### Fix
