@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.4.7 (2026-12-27)
+
+### Fix
+
+- **deps**: update dependency @digital-commons-official/codeceptjs-visual-helper to v3.1.5
+
 ## 26.4.6 (2026-12-26)
 
 ### Fix
