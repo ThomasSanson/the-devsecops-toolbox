@@ -2,6 +2,24 @@
 
 # Changelog
 
+## 27.0.0 (2026-12-28)
+
+### BREAKING CHANGE
+
+- a project with a betterleaks config of its own converts it
+before this update. Version 2 refuses [allowlist], secretGroup and entropy:
+.config/betterleaks/config.toml shows the prefilter and filter that replace
+them. Start a skipped folder with (^|/), never ^ alone.
+
+### Feat
+
+- **betterleaks**: move the secret scans to betterleaks 2
+
+### Fix
+
+- **betterleaks**: skip the files betterleaks 1 skipped on its own
+- **betterleaks**: keep a finding and the scan summary in order in a job log
+
 ## 26.5.4 (2026-12-28)
 
 ### Fix
