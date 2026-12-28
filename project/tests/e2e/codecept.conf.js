@@ -91,6 +91,7 @@ exports.config = {
       './support/steps/markdown-tables.js',
       './support/steps/shipped-tables.js',
       './support/steps/devskim-workspace.js',
+      './support/steps/betterleaks-skipped-files.js',
       './support/steps/daily-contribution.js',
       './support/steps/dependency-safety.js',
       './support/steps/journey.js',

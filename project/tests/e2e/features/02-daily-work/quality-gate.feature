@@ -238,3 +238,23 @@ Feature: a freshly generated project passes its own quality gate
     # Note: The finding fails the run, so task ends on "exit code 201". The report holds one finding: DS137138, an insecure URL, in src/fetch.js, and nothing in tmp/scratch.js. The test also runs task megalinter:ci under /builds with an initial limit of 1,024 open files: its new report must flag the same source file.
     # Copy: task megalinter > /dev/null 2>&1; echo "exit code $?"; jq -r '.runs[].results[] | .ruleId + " " + .locations[0].physicalLocation.artifactLocation.uri' megalinter-reports/megalinter-report.sarif
     Then on the developer's machine DevSkim flags the address in the source and skips the copy in tmp
+
+  # Two versions of betterleaks read .config/betterleaks/config.toml: 1.7 inside
+  # MegaLinter, 2 in the project's own scans. Each has a list of files it skips
+  # by itself. In 1.7 the project's prefilter replaces that list, and version 2
+  # dropped the office files from its own (issue #430). Without the copy the
+  # config holds, a project with no secret of its own could turn red on a logo
+  # or a lock file. The terminal runs the real task megalinter with betterleaks
+  # alone, then the real full scan.
+  @betterleaks-skipped-files
+  Scenario: both secret scans skip images, PDF files and lock files, and still block a password in the project's own code
+    # Note: A project generated from the toolbox. The same made-up password sits in four of its files. One is the developer's own code, src/mailer.php. The others are a logo, a PDF guide and the lock file npm writes.
+    # Copy: grep -rl password docs src | sort
+    Given a generated project holds the same made-up password in its own code, a logo, a PDF guide and a lock file
+    # Note: The developer runs MegaLinter with betterleaks alone, then reads the findings back from the report that run wrote. MegaLinter ships its own betterleaks, one major version behind the toolbox's.
+    # Note: The finding fails the run, so task ends on "exit code 201". The report names one file, src/mailer.php, and neither the logo, the PDF guide nor the lock file.
+    # Copy: task megalinter > /dev/null 2>&1; echo "exit code $?"; jq -r '.runs[].results[] | .locations[0].physicalLocation.artifactLocation.uri' megalinter-reports/megalinter-report.sarif
+    When the developer runs MegaLinter's secret scan, it blocks the password in the project's own code only
+    # Note: The project's full scan runs betterleaks 2 with the same settings file. It names the same file and no other: "leaks found: 1".
+    # Copy: task betterleaks:scan-full 2>&1 | grep -oE 'path [.]+ .*|leaks found: [0-9]+'
+    Then the full secret scan blocks the same file only
