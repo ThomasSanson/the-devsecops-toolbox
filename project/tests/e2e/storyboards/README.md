@@ -83,6 +83,8 @@ Read the acts in order and you follow one developer from an empty project all th
   Replay: `task project:test:e2e -- --grep "@markdown-tables"`
 - [**devskim-workspace**](02-daily-work/devskim-workspace.md): DevSkim flags an insecure address on a developer's machine, where MegaLinter mounts the project under /tmp/lint, as it does in CI, and still skips the project's own tmp folder.
   Replay: `task project:test:e2e -- --grep "@devskim-workspace"`
+- [**betterleaks-skipped-files**](02-daily-work/betterleaks-skipped-files.md): The same made-up password sits in a developer's code, a logo, a PDF guide and a lock file. MegaLinter's secret scan and `task betterleaks:scan-full` both report the code only.
+  Replay: `task project:test:e2e -- --grep "@betterleaks-skipped-files"`
 - [**osv-scope**](02-daily-work/osv-scope.md): OSV scans inherited tools in the toolbox and project dependencies in the project, including custom tools under `.config/`.
   Chapters: The toolbox answers for its own tools · The project answers for its own dependencies · Without vulnerable dependencies of its own, the project passes.
   Replay: `task project:test:e2e -- --grep "@osv-scope"`
