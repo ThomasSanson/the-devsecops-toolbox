@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.4.10 (2026-12-28)
+
+### Fix
+
+- **node**: check the nvm installer before running it, in a private folder
+
 ## 26.4.9 (2026-12-27)
 
 ### Fix
