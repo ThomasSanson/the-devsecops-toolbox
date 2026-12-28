@@ -33,6 +33,38 @@ matchesAny(attributes["path"], [
   // the fixture is skipped here, never the value, because the value has to stay
   // detectable for the story to prove anything.
   "(^|/)project/tests/e2e/support/steps/source-publication\\.js$"
+]) ||
+// The paths betterleaks 1.7.3 skips on its own, copied from its default config:
+// images, fonts, office files, lock files, installed libraries. In 1.7 this
+// prefilter replaces the default one instead of adding to it, so without the
+// copy MegaLinter reads them all. Version 2 adds the two, but dropped the
+// office files and .gem from its own list.
+matchesAny(attributes["path"], [
+  "gitleaks\\.toml",
+  "(?i)\\.(?:bmp|gif|jpe?g|png|svg|tiff?)$",
+  "(?i)\\.(?:eot|[ot]tf|woff2?)$",
+  "(?i)\\.(?:docx?|xlsx?|pdf|bin|socket|vsidx|v2|suo|wsuo|dll|pdb|exe|gltf)$",
+  "go\\.(?:mod|sum|work(?:\\.sum)?)$",
+  "(?:^|/)vendor/modules\\.txt$",
+  "(?:^|/)vendor/(?:github\\.com|golang\\.org/x|google\\.golang\\.org|gopkg\\.in|istio\\.io|k8s\\.io|sigs\\.k8s\\.io)(?:/.*)?$",
+  "(?:^|/)gradlew(?:\\.bat)?$",
+  "(?:^|/)gradle\\.lockfile$",
+  "(?:^|/)mvnw(?:\\.cmd)?$",
+  "(?:^|/)\\.mvn/wrapper/MavenWrapperDownloader\\.java$",
+  "(?:^|/)node_modules(?:/.*)?$",
+  "(?:^|/)(?:deno\\.lock|npm-shrinkwrap\\.json|package-lock\\.json|pnpm-lock\\.yaml|yarn\\.lock)$",
+  "(?:^|/)bower_components(?:/.*)?$",
+  "(?:^|/)(?:angular|bootstrap|jquery(?:-?ui)?|plotly|swagger-?ui)[a-zA-Z0-9.-]*(?:\\.min)?\\.js(?:\\.map)?$",
+  "(?:^|/)javascript\\.json$",
+  "(?:^|/)(?:Pipfile|poetry)\\.lock$",
+  "(?i)(?:^|/)(?:v?env|virtualenv)/lib(?:64)?(?:/.*)?$",
+  "(?i)(?:^|/)(?:lib(?:64)?/python[23](?:\\.\\d{1,2})+|python/[23](?:\\.\\d{1,2})+/lib(?:64)?)(?:/.*)?$",
+  "(?i)(?:^|/)[a-z0-9_.]+-[0-9.]+\\.dist-info(?:/.+)?$",
+  "(?:^|/)vendor/(?:bundle|ruby)(?:/.*?)?$",
+  "\\.gem$",
+  "verification-metadata\\.xml",
+  "Database.refactorlog",
+  "(?:^|/)\\.git$"
 ])
 '''
 
