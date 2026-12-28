@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 26.5.3 (2026-12-28)
+
+### Fix
+
+- **megalinter**: keep raw reports in a folder every scanner skips
+- **megalinter**: sanitize SARIF repository credentials before publication
+
 ## 26.5.2 (2026-12-28)
 
 ### Fix
