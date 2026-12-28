@@ -17,8 +17,8 @@ Feature: An everyday change goes from an issue to a released version
   # the real pipelines; it is registered and torn down for this story alone.
   #
   # Chapter 1 opens the work as an issue and a merge request created from it.
-  # Chapter 2 writes the change on the issue's branch and shows it on the merge
-  # request. Chapter 3 merges it once its pipeline passes, then shows what the
+  # Chapter 2 writes the change on the issue's branch, shows it on the merge
+  # request and has its commit message checked. Chapter 3 merges it once its pipeline passes, then shows what the
   # release job did: its log, then the release commit and its tag.
   @daily-contribution
   Scenario: An issue becomes a merge request, and the main branch releases the change
@@ -39,6 +39,10 @@ Feature: An everyday change goes from an issue to a released version
     # Note: The merge request's Changes tab, the page a reviewer reads. The tabs now read Commits 1, Pipelines 1 and Changes 1. The only file is README.md, a new one, and its one line shows in green, as an addition.
     # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/1/diffs
     Then the merge request shows that one-line change
+    # Note: The page of code:commitlint, the job of the merge request's pipeline that reads the commit message. It checks "feat: mention the toolbox in the readme" against Conventional Commits, says "All commit messages passed commitlint checks." and the page says "Passed".
+    # Note: The other jobs of this pipeline have no commit message to check, so none of them installs commitlint.
+    # Copy: http://gitlab/<lambda-user>/<project>/-/merge_requests/1/pipelines
+    And one job of its pipeline installs commitlint and checks the commit message
     # Chapter: The main branch releases it
     # Note: The same merge request, merged. "Merge request pipeline passed": its nine icons are the nine stages of the pipeline the project inherited, from plan to feedback, and every job in them passed. Then "Merged by Lambda User", "Deleted the source branch." and "Closed #1 (closed)".
     # Note: The last box, "Pipeline passed" on main, is the main branch's own pipeline. The merge moved the main branch to the developer's commit, and that pipeline ran on it.

@@ -5,11 +5,12 @@
  * A project the installer already set up gets one everyday change and carries
  * it the way a developer does: the issue first, the merge request created from
  * it and self-assigned, a one-line README committed as a conventional `feat:`
- * on the issue's branch and pushed from a real terminal, the merge once the
+ * on the issue's branch and pushed from a real terminal, the commit message
+ * checked by code:commitlint and by no other job, the merge once the
  * merge request pipeline passes, then the main branch's OWN pipeline cutting
  * 0.2.0: the release job's log, then the release commit and its tag. The
  * developer stays signed in on every GitLab page. ONE Gherkin sentence = ONE
- * card = ONE pixel baseline, asserted inside the step (tolerance: 0): six real
+ * card = ONE pixel baseline, asserted inside the step (tolerance: 0): seven real
  * GitLab pages (gitlabFrame / jobLogFrame) and one live terminal, each twinned
  * with a REST or terminal check of the same fact.
  *
@@ -378,7 +379,28 @@ async function assertMergeRequestPipelineGreen (rootHeaders, svc) {
   if (!mrJobs.length || notGreen.length) {
     throw new Error(`Expected every job green (${mrJobs.length} jobs), not: ${notGreen.join(', ') || 'none'}`)
   }
+  return mrJobs
 }
+
+// The commit message is checked by one job, on its own page. Twin: the raw
+// trace of every job of the pipeline, where only that one installs commitlint.
+storyboardStep(Then, 'one job of its pipeline installs commitlint and checks the commit message', async () => {
+  const rootHeaders = await getRootHeaders()
+  const mrJobs = await assertMergeRequestPipelineGreen(rootHeaders, global.dailyRunner && global.dailyRunner.svc)
+  const installers = []
+  for (const job of mrJobs) {
+    const trace = String(await getJobTrace(PROJECT_NAME, job.id, rootHeaders))
+    if (trace.includes('Installing commitlint dependencies')) installers.push(job.name)
+  }
+  if (installers.join(', ') !== 'code:commitlint') {
+    throw new Error(`Expected only code:commitlint to install commitlint, got: ${installers.sort().join(', ') || 'none'}`)
+  }
+  await jobLogFrame(I, 'commit-message-checked', PROJECT_NAME, mrJobs.find(j => j.name === 'code:commitlint').id, {
+    from: 'Checking commit messages with commitlint',
+    fold: ['Running after_script', 'Saving cache for successful job'],
+    waitText: 'All commit messages passed commitlint checks.'
+  })
+})
 
 async function mergeAndWaitForBranchDeletion (rootHeaders) {
   const merged = await mergeMergeRequest(PROJECT_NAME, global.dailyMrIid, lambdaHeaders())
