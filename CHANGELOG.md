@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.5.2 (2026-12-28)
+
+### Fix
+
+- **trivy**: accept Kaniko's three findings in its own Dockerfile only
+
 ## 26.5.1 (2026-12-28)
 
 ### Fix
