@@ -2,6 +2,20 @@
 
 # Changelog
 
+## 26.5.0 (2026-12-28)
+
+### Feat
+
+- **glab**: keep each automation token for the jobs that use it
+
+### Fix
+
+- **commitlint**: say nothing at commit time when commitlint is already there
+
+### Perf
+
+- **ci**: install commitlint only in the job that checks commit messages
+
 ## 26.4.10 (2026-12-28)
 
 ### Fix
