@@ -62,6 +62,7 @@ tasks:
       - .config/docker/install.sh
       - .config/node/install.sh
       - task: commitlint
+        vars: { TASK_DEV_COMMITLINT_ENABLED: "{{.TASK_DEV_COMMITLINT_ENABLED}}" }
       - .config/pipx/install.sh
       - .config/go/install.sh
       - .config/glab/install.sh
