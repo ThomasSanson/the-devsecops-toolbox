@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 26.5.4 (2026-12-28)
+
+### Fix
+
+- **codeceptjs**: retry apt-get update when the package server is updating
+
 ## 26.5.3 (2026-12-28)
 
 ### Fix
