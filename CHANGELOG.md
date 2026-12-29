@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 27.0.1 (2026-12-29)
+
+### Fix
+
+- **ci**: install commitlint only in the job that checks commit messages
+
 ## 27.0.0 (2026-12-28)
 
 ### BREAKING CHANGE
