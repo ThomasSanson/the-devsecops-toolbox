@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 27.0.3 (2026-12-29)
+
+### Fix
+
+- **deps**: update dependency playwright to v1.66.1
+
 ## 27.0.2 (2026-12-29)
 
 ### Fix
