@@ -215,22 +215,23 @@ store_ci_variable() {
   return 1
 }
 
+# True when the CI/CD variable $1 was created "Masked and hidden": GitLab gives
+# its value to the jobs, and to nobody else, the API included.
+ci_variable_is_hidden() {
+  read_ci_variable "$1" | jq -e '.hidden == true' >/dev/null 2>&1
+}
+
+say_hidden() {
+  echo "   ⚠️  CI/CD variable '$1' is hidden: GitLab shows its value to nobody, so this run could not check that it holds token #$2"
+}
+
 # The id of the token the CI/CD variable signs in as, or nothing when it signs
-# in as none: missing, empty, revoked, expired or not a token at all.
+# in as none: missing, empty, hidden, revoked, expired or not a token at all.
 ci_variable_token_id() {
   local var_name="$1"
-  local var_json hidden cred host
+  local var_json cred host
 
   var_json=$(read_ci_variable "$var_name") || return 0
-
-  # Hidden variables: GitLab does not expose their value through the API,
-  # so we cannot prove sync with the active PAT. Force re-rotation rather
-  # than silently trusting a possibly-stale value.
-  hidden=$(echo "$var_json" | jq -r '.hidden // false')
-  if [ "$hidden" = "true" ]; then
-    return 0
-  fi
-
   cred=$(echo "$var_json" | jq -r '.value // empty')
   [ -n "$cred" ] || return 0
 
@@ -273,10 +274,12 @@ repair_ci_variable_settings() {
   fi
 
   # The value goes from GitLab's answer straight back into the update: it is
-  # never on a command line nor printed.
+  # never on a command line nor printed. GitLab answers no value for a hidden
+  # variable: the update leaves it out, and GitLab keeps the one it has.
   result=$(
     echo "$var_json" |
-      jq --arg prot "$protected" --arg env "$VARIABLE_ENVIRONMENT" '{value, masked: "true", protected: $prot}
+      jq --arg prot "$protected" --arg env "$VARIABLE_ENVIRONMENT" '{masked: "true", protected: $prot}
+        + (if .hidden == true then {} else {value} end)
         + (if $env == "" then {} else {environment_scope: $env} end)' |
       glab api --method PUT "$(ci_variable_path "$var_name" "$scope")" \
         --input - -H "Content-Type: application/json" 2>/dev/null |
@@ -292,18 +295,20 @@ repair_ci_variable_settings() {
     echo "   🎯 CI/CD variable '${var_name}' is now kept for the '${VARIABLE_ENVIRONMENT}' environment"
 }
 
-# Put a new token in place of token $1 (none when empty): create it, store it in
-# the CI/CD variable, check that the variable signs in as it, and only then
-# revoke the old one. Whichever step fails, the old token is still active; when
+# Put a new token in place of token $1 (none when empty, or several ids with a
+# space between them): create it, store it in the CI/CD variable, check that the
+# variable signs in as it, unless it is hidden, and only then revoke the old
+# one. Whichever step fails, the old token is still active; when
 # GitLab refuses to create or to store the new one, the CI/CD variable is left
 # as it was too. A run stopped halfway leaves at most one extra token, and the
 # next run revokes whichever one the CI/CD variable does not hold.
 replace_token() {
-  local old_id="$1"
+  local old_ids="$1"
+  local old_label="${1// / and #}"
   local unchanged="nothing was changed"
-  local payload response new_id
+  local payload response new_id old_id
 
-  [ -z "$old_id" ] || unchanged="token #${old_id} and the CI/CD variable '${TOKEN_NAME}' are unchanged"
+  [ -z "$old_ids" ] || unchanged="token #${old_label} and the CI/CD variable '${TOKEN_NAME}' are unchanged"
 
   payload=$(jq -n \
     --arg name "$TOKEN_NAME" \
@@ -332,19 +337,23 @@ replace_token() {
     exit 1
   fi
 
-  if ! verify_ci_variable_token "$TOKEN_NAME" "$new_id"; then
-    echo "   ❌ CI/CD variable '${TOKEN_NAME}' was stored but does not sign in as the new token #${new_id}${old_id:+, so token #${old_id} is left active}. Run this command again to finish."
+  if ci_variable_is_hidden "$TOKEN_NAME"; then
+    say_hidden "$TOKEN_NAME" "$new_id"
+    echo "      GitLab accepted the new value: the next job that uses it will tell"
+  elif verify_ci_variable_token "$TOKEN_NAME" "$new_id"; then
+    echo "   ✅ CI/CD variable '${TOKEN_NAME}' signs in as the new token #${new_id}"
+  else
+    echo "   ❌ CI/CD variable '${TOKEN_NAME}' was stored but does not sign in as the new token #${new_id}${old_ids:+, so token #${old_label} is left active}. Run this command again to finish."
     exit 1
   fi
-  echo "   ✅ CI/CD variable '${TOKEN_NAME}' signs in as the new token #${new_id}"
 
-  if [ -n "$old_id" ]; then
+  for old_id in $old_ids; do
     if glab api --method DELETE "projects/${PROJECT_PATH_ENCODED}/access_tokens/${old_id}" >/dev/null 2>&1; then
       echo "   🗑️  Revoked the old token #${old_id}"
     else
       echo "   ⚠️  Could not revoke the old token #${old_id}, the next run will: the CI/CD variable no longer holds it"
     fi
-  fi
+  done
   remove_open_copy "$TOKEN_NAME" || exit 1
 }
 
@@ -372,7 +381,14 @@ EXISTING_TOKENS=$(glab api "projects/${PROJECT_PATH_ENCODED}/access_tokens?per_p
 MATCHING=$(echo "$EXISTING_TOKENS" | jq -r "[.[] | select(.name == \"${TOKEN_NAME}\" and .revoked == false and .active == true)]")
 COUNT=$(echo "$MATCHING" | jq 'length')
 
-if [ "$COUNT" -gt 1 ]; then
+REPLACE_ID=""
+if [ "$COUNT" -gt 1 ] && ci_variable_is_hidden "$TOKEN_NAME"; then
+  # Nothing tells which one the variable holds, and revoking that one would
+  # stop the jobs: one new token takes the place of them all.
+  REPLACE_ID=$(echo "$MATCHING" | jq -r '[.[].id | tostring] | join(" ")')
+  echo "   ⚠️  Found $COUNT active tokens named '${TOKEN_NAME}', and the CI/CD variable is hidden: GitLab does not tell which one it holds. Replacing them all..."
+  COUNT=0
+elif [ "$COUNT" -gt 1 ]; then
   echo "   ⚠️  Found $COUNT active tokens named '${TOKEN_NAME}'. Purging duplicates..."
   # Keep the one the CI/CD variable signs in as, the newest otherwise: a
   # refresh stopped halfway leaves a newer token that nothing holds yet.
@@ -387,7 +403,6 @@ if [ "$COUNT" -gt 1 ]; then
   COUNT=1
 fi
 
-REPLACE_ID=""
 if [ "$TOKEN_FORCE" = "true" ] && [ "$COUNT" -ge 1 ]; then
   REPLACE_ID=$(echo "$MATCHING" | jq -r '.[0].id')
   echo "   🔄 Force refresh: revoking existing token #${REPLACE_ID} once its replacement is stored..."
@@ -408,9 +423,15 @@ if [ "$COUNT" -eq 1 ]; then
     REPLACE_ID="$EXISTING_ID"
     COUNT=0
   else
-    if verify_ci_variable_token "$TOKEN_NAME" "$EXISTING_ID"; then
+    HIDDEN=false
+    ! ci_variable_is_hidden "$TOKEN_NAME" || HIDDEN=true
+    if [ "$HIDDEN" = true ] || verify_ci_variable_token "$TOKEN_NAME" "$EXISTING_ID"; then
       repair_ci_variable_settings "$TOKEN_NAME" "$TOKEN_PROTECTED" || exit 1
       remove_open_copy "$TOKEN_NAME" || exit 1
+      if [ "$HIDDEN" = true ]; then
+        say_hidden "$TOKEN_NAME" "$EXISTING_ID"
+        echo "      The token is unchanged. If a job says it is refused, a forced refresh replaces it"
+      fi
       echo "   ✅ Token '${TOKEN_NAME}' exists and is valid (access_level=${EXISTING_ACCESS})"
       echo "✅ Done! ${TOKEN_LABEL} is ready to use."
       exit 0
