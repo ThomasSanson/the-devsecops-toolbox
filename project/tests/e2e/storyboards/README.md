@@ -178,6 +178,9 @@ Read the acts in order and you follow one developer from an empty project all th
 - [**red-evidence**](02-daily-work/red-evidence.md): The RED gate refuses a failure caused by a refused connection and accepts the one on the test's own check, from the same run. A tag that names two tests and a report cut short are refused too.
   Chapters: A refused connection is not a failing test · One scenario, in one whole report.
   Replay: `task project:test:e2e -- --grep "@red-evidence"`
+- [**red-undefined-step**](02-daily-work/red-undefined-step.md): A scenario whose sentence has no step definition fails without checking anything, so the RED gate refuses it. Once the step is defined, the same scenario fails on its own check and the gate accepts it.
+  Chapters: The test has no code to run · The test now reaches its check.
+  Replay: `task project:test:e2e -- --grep "@red-undefined-step"`
 - [**team-compose-task**](02-daily-work/team-compose-task.md): A new project's Taskfile names its Docker Compose command at the top, in PROJECT_DOCKER_COMPOSE, and a task the team adds runs Compose on the project's own compose file through it.
   Replay: `task project:test:e2e -- --grep "@team-compose-task"`
 - [**build-coverage-example**](02-daily-work/build-coverage-example.md): A generated project adds a frontend service with no build task. The build check refuses it and prints the task it is missing, and that task, pasted as printed into project/Taskfile.yml, satisfies the check.
