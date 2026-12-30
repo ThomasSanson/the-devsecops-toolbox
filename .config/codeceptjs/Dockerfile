@@ -93,8 +93,12 @@ COPY .config/codeceptjs/package.json .config/codeceptjs/package-lock.json /app/.
 # every scenario die on "Executable doesn't exist at /ms-playwright/...".
 # When both versions already agree the install is a no-op, so it costs nothing.
 # The local binary, never npx: npx re-resolves from the registry on every call.
+# CodeceptJS still passes two options that html-minifier, the maintained successor
+# of html-minifier-terser, no longer knows. It would print a warning for each one
+# on every failed test, so they go. Once CodeceptJS drops them, sed finds nothing.
 WORKDIR /app/.config/codeceptjs
 RUN npm ci && \
+    sed -i -E '/^ *remove(ScriptType|StyleLinkType)Attributes: true,$/d' node_modules/codeceptjs/lib/html.js && \
     ./node_modules/.bin/playwright install chromium && \
     ln -s /app/.config/codeceptjs/node_modules/.bin/codeceptjs /usr/local/bin/codeceptjs
 
