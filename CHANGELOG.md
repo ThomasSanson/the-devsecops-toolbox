@@ -2,6 +2,18 @@
 
 # Changelog
 
+## 27.0.4 (2026-12-30)
+
+### Fix
+
+- **deps**: keep html-minifier quiet about two options CodeceptJS still passes
+- **deps**: replace html-minifier-terser and update minimatch for their new advisories
+- **renovate**: refresh composer.lock in PHP projects
+
+### Refactor
+
+- **renovate**: keep the Composer helper in the Renovate folder
+
 ## 27.0.3 (2026-12-29)
 
 ### Fix
