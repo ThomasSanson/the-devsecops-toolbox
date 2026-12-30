@@ -197,6 +197,7 @@
     "lastname",
     "lefthook",
     "letterboxed",
+    "libatomic",
     "libmysqlclient",
     "lineinfile",
     "linux",
