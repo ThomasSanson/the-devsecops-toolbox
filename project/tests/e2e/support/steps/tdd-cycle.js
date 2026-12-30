@@ -1485,3 +1485,74 @@ storyboardStep(Then, 'a report cut short is refused, even though the failure is 
   const gate = evidenceRun(redGate('@greeting-text'))
   assert.notEqual(gate.code, 0, `The gate must refuse a report cut short; verdict: ${verdict(gate.output)}`)
 })
+
+const UNDEFINED_FIXTURE = '/tmp/e2e-red-undefined-step'
+const UNDEFINED_TAG = '@greeting-missing'
+const UNDEFINED_FEATURE = `Feature: A greeting
+  ${UNDEFINED_TAG}
+  Scenario: the application greets Ada
+    Then the application greets Ada
+`
+const DEFINED_GREETING = `/* global Then */
+const greeting = () => ''
+
+Then('the application greets Ada', () => {
+  if (greeting() !== 'Hello, Ada') throw new Error("expected 'Hello, Ada', got ''")
+})
+`
+let undefinedStep = null
+
+After((test) => {
+  if (!owns(test, '@red-undefined-step')) return
+  if (undefinedStep && undefinedStep.closeTerminal) undefinedStep.closeTerminal()
+  fs.rmSync(UNDEFINED_FIXTURE, { recursive: true, force: true })
+  undefinedStep = null
+})
+
+storyboardStep(Given, 'a greeting scenario has no matching step definition', async () => {
+  copyFrameworkWithEngine(UNDEFINED_FIXTURE)
+  fs.appendFileSync(path.join(UNDEFINED_FIXTURE, CONFIG), '\nexports.config.helpers = {}\nexports.config.include = {}\n' +
+    "exports.config.gherkin.steps = ['./support/steps/greeting.js']\n" +
+    "exports.config.plugins = { junit: { require: './support/junit-reporter.js', enabled: true } }\n")
+  fs.writeFileSync(path.join(UNDEFINED_FIXTURE, EVIDENCE_FEATURE), UNDEFINED_FEATURE)
+  fs.writeFileSync(path.join(UNDEFINED_FIXTURE, EVIDENCE_STEPS), '// The greeting step has not been registered.\n')
+  undefinedStep = { env: nestedEnv() }
+  undefinedStep.run = `TASK_CODECEPTJS_FEATURES=./features/greeting.feature ${engineCommand(UNDEFINED_FIXTURE, undefinedStep.env)}`
+  undefinedStep.closeTerminal = await openLocalTerminal(I, { cwd: UNDEFINED_FIXTURE, env: undefinedStep.env, port: 7724, height: 1500 })
+  const screen = await card('undefined-step-setup', `cat ${EVIDENCE_FEATURE} ${EVIDENCE_STEPS}`)
+  assert.ok(screen.includes('Then the application greets Ada'))
+  assert.ok(screen.includes('The greeting step has not been registered.'))
+})
+
+storyboardStep(Then, 'the toolbox refuses the missing step as proof of a failing application', async () => {
+  const run = runIn(UNDEFINED_FIXTURE, undefinedStep.env, undefinedStep.run)
+  assert.notEqual(run.code, 0, 'The scenario with no matching step must fail')
+  const xml = fs.readFileSync(path.join(UNDEFINED_FIXTURE, EVIDENCE_REPORT), 'utf8')
+  assert.ok(xml.includes('<failure message="No steps matching '), 'The real engine must record the missing step')
+  const gate = runIn(UNDEFINED_FIXTURE, undefinedStep.env, redGate(UNDEFINED_TAG))
+  assert.notEqual(gate.code, 0, 'A missing step definition must be refused')
+  assert.match(gate.output, /stopped before its own check/)
+  const screen = await card('undefined-step-refused', `${undefinedStep.run}; ${redGate(UNDEFINED_TAG)}`)
+  assert.ok(screen.includes('No steps matching'))
+  assert.ok(screen.includes('stopped before its own check'))
+})
+
+storyboardStep(When, 'the developer defines the step that checks the greeting', async () => {
+  fs.writeFileSync(path.join(UNDEFINED_FIXTURE, EVIDENCE_STEPS), DEFINED_GREETING)
+  const screen = await card('undefined-step-registered', `cat ${EVIDENCE_STEPS}`)
+  assert.ok(screen.includes("Then('the application greets Ada'"))
+  assert.ok(screen.includes("expected 'Hello, Ada', got ''"))
+})
+
+storyboardStep(Then, 'the toolbox accepts the greeting assertion as a real failure', async () => {
+  const run = runIn(UNDEFINED_FIXTURE, undefinedStep.env, undefinedStep.run)
+  assert.notEqual(run.code, 0, 'The implemented step must reach the failing greeting assertion')
+  const xml = fs.readFileSync(path.join(UNDEFINED_FIXTURE, EVIDENCE_REPORT), 'utf8')
+  assert.ok(xml.includes("expected 'Hello, Ada', got ''"))
+  assert.equal(xml.includes('No steps matching'), false)
+  const gate = runIn(UNDEFINED_FIXTURE, undefinedStep.env, redGate(UNDEFINED_TAG))
+  assert.equal(gate.code, 0, 'A failure on the greeting assertion must be accepted')
+  const screen = await card('undefined-step-real-failure', `${undefinedStep.run}; ${redGate(UNDEFINED_TAG)}`)
+  assert.ok(screen.includes("expected 'Hello, Ada', got ''"))
+  assert.ok(screen.includes('The failure is real'))
+})

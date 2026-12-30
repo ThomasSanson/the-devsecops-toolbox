@@ -232,3 +232,20 @@ Feature: The toolbox checks the test really failed first, instead of taking anyo
     # Note: The gate refuses it anyway. A report that does not close is not the record of a whole run.
     # Copy: truncate -s -20 project/tests/e2e/_output/junit/results-1.xml && tail -n 3 project/tests/e2e/_output/junit/results-1.xml; echo; task devsecops:test:check:red-is-real -- @greeting-text
     And a report cut short is refused, even though the failure is still in it
+
+  @red-undefined-step
+  Scenario: A missing step definition cannot prove that the application is wrong
+    # Chapter: The test has no code to run
+    # Note: The feature asks for a greeting, but the step file has no definition for that sentence.
+    # Copy: cat project/tests/e2e/features/greeting.feature project/tests/e2e/support/steps/greeting.js
+    Given a greeting scenario has no matching step definition
+    # Note: CodeceptJS writes a failed test with "No steps matching" in its report. The toolbox refuses it because the greeting was never checked.
+    # Copy: task devsecops:test:check:red-is-real -- @greeting-missing
+    Then the toolbox refuses the missing step as proof of a failing application
+    # Chapter: The test now reaches its check
+    # Note: The developer registers the sentence and checks the greeting. The greeting still returns an empty string.
+    # Copy: cat project/tests/e2e/support/steps/greeting.js
+    When the developer defines the step that checks the greeting
+    # Note: The same scenario now fails on the expected greeting. The toolbox accepts this failure as the starting point for fixing the application.
+    # Copy: task devsecops:test:check:red-is-real -- @greeting-missing
+    Then the toolbox accepts the greeting assertion as a real failure
