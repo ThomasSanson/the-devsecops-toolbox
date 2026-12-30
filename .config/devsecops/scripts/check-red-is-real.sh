@@ -28,10 +28,10 @@
 #
 #   "Environment failed" is an <error> element, or a failure whose text says
 #   the test stopped before its own check: a refused connection, an unknown
-#   host, a missing module, a failed hook, a picture with no reference image to
-#   be compared with. A runner may file those as a plain <failure> (this
-#   repository's reporter files everything that way), so the words are read, not
-#   only the element.
+#   host, a missing module, a failed hook, a Gherkin step nobody defined, a
+#   picture with no reference image to be compared with. A runner may file
+#   those as a plain <failure> (this repository's reporter files everything that
+#   way), so the words are read, not only the element.
 #
 #   This gate is for the LOCAL loop, between writing the test and writing the
 #   code. It is deliberately not a CI job: on a merge request the code is
@@ -167,6 +167,9 @@ records() {
       failed = 1
       if (/^error/) broken = 1
       if (msg == "") msg = attr($0, "message")
+      # CodeceptJS files a Gherkin step nobody defined as a plain failure. Only
+      # the start of the message counts: an assertion may quote those words.
+      if (attr($0, "message") ~ /^No steps matching /) broken = 1
       # The element and its text, up to its closing tag: a CDATA section
       # arrives as records of its own.
       evidence = evidence "\n" $0
