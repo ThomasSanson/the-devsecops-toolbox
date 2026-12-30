@@ -36,7 +36,7 @@ const { I } = inject()
 
 const HOME = '/home/bootstrap'
 const STALE_DOCKER = `${HOME}/.local/bin/docker`
-const LOCK_DIR = `${HOME}/.local/state/devsecops/node-install.lock.d`
+const LOCK_FILE = `${HOME}/.local/state/devsecops/node-install.lock.pid`
 const SLOW = 'sleep 600'
 
 // The fake uname of a Mac: Darwin for the system, arm64 for the machine.
@@ -157,7 +157,7 @@ storyboardStep(Then, 'two Node installers started at once both finish without fl
     `Both installers must end on "node installed successfully: v${node}":\n${screen}`)
   const logs = onMachine('cat /tmp/node-1.log /tmp/node-2.log').output
   assert.ok(!logs.includes('flock'), `No installer may reach for flock:\n${logs}`)
-  assert.notEqual(onMachine(`test -e ${LOCK_DIR}`).exitCode, 0, 'The lock folder must be gone once both finished')
+  assert.notEqual(onMachine(`test -e ${LOCK_FILE}`).exitCode, 0, 'The lock file must be gone once both finished')
 })
 
 storyboardStep(Then, 'the agent runner stops a task that runs past its time limit and comes back 124, without GNU timeout', async () => {

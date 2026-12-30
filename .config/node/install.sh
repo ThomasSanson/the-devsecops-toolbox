@@ -35,20 +35,20 @@ if command -v flock >/dev/null 2>&1; then
   flock 9
   trap 'rm -rf "$TMP_DIR"' EXIT
 else
-  # macOS ships no flock. mkdir either creates the folder or fails, in one
-  # step, so the folder is the lock. It holds its owner's process id: a lock
-  # whose owner died without removing it is taken over.
-  LOCK_DIR="$LOCK_HOME/node-install.lock.d"
-  until mkdir "$LOCK_DIR" 2>/dev/null; do
-    owner="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+  # macOS ships no flock. With noclobber, bash creates the file or fails, in one
+  # step, so the file is the lock. Not mkdir: the one of Ubuntu 26.04 can tell
+  # two callers at once that each of them created the folder. The file holds its
+  # owner's process id: a lock whose owner died without removing it is taken over.
+  LOCK_FILE="$LOCK_HOME/node-install.lock.pid"
+  until (set -C && echo "$$" >"$LOCK_FILE") 2>/dev/null; do
+    owner="$(cat "$LOCK_FILE" 2>/dev/null || true)"
     if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
-      rm -rf "$LOCK_DIR"
+      rm -f "$LOCK_FILE"
       continue
     fi
     sleep 1
   done
-  echo "$$" >"$LOCK_DIR/pid"
-  trap 'rm -rf "$LOCK_DIR" "$TMP_DIR"' EXIT
+  trap 'rm -rf "$LOCK_FILE" "$TMP_DIR"' EXIT
 fi
 
 retry_cmd() {

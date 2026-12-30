@@ -78,7 +78,7 @@ sh .config/docker/install.sh; echo "exit code $?"; ls ~/.local/bin/docker
 
 [![Then two Node installers started at once both finish without flock](../../screenshots/base/01-install/macos-tools/node-installers-without-flock.webp)](../../screenshots/base/01-install/macos-tools/node-installers-without-flock.webp)
 
-Two Node installers start at the same time, as parallel tasks do. Without flock they take turns on a lock folder, and both finish.
+Two Node installers start at the same time, as parallel tasks do. Without flock they take turns on a lock file, and both finish.
 
 <details>
 <summary>Command</summary>
