@@ -56,6 +56,11 @@ function variable (environment, value) {
   return { key: NAME, value, masked: true, protected: true, hidden: false, environment_scope: environment }
 }
 
+// What GitLab answers about a variable: never the value of a hidden one.
+function shown (found) {
+  return found.hidden ? { ...found, value: null } : found
+}
+
 // The variable the request means: GitLab wants the environment when the name
 // alone leaves a choice.
 function findVariables (state, url) {
@@ -64,10 +69,10 @@ function findVariables (state, url) {
 }
 
 const VARIABLE_ACTIONS = {
-  GET: (state, found) => [200, found],
+  GET: (state, found) => [200, shown(found)],
   PUT: (state, found, body) => {
     Object.assign(found, body, { masked: String(body.masked) === 'true', protected: String(body.protected) === 'true' })
-    return [200, found]
+    return [200, shown(found)]
   },
   DELETE: (state, found) => {
     state.variables.splice(state.variables.indexOf(found), 1)
@@ -241,4 +246,42 @@ test('@token-environment with two copies and the jobs of an earlier toolbox, a r
   }
   await init(state, FORCE)
   assert.deepEqual(kept(state)[0], ['*', 'value-of-token-11'])
+})
+
+// A variable created "Masked and hidden": the value reaches the jobs, and
+// GitLab shows it to nobody, the API included.
+const hidden = (environment, value) => ({ ...variable(environment, value), hidden: true })
+const active = state => state.tokens.filter(t => t.active).map(t => t.id)
+
+test('@token-environment @hidden-variable a hidden variable is kept for its environment, same token, and the run says what it could not check', async () => {
+  const state = { pipeline: VALID(UPDATED_JOBS), tokens: [token(1)], variables: [hidden('*', token(1).token)] }
+  const out = await init(state)
+  assert.match(out, /'TASK_COMMITIZEN_TOKEN' is now kept for the 'release' environment/)
+  assert.match(out, /'TASK_COMMITIZEN_TOKEN' is hidden: .*could not check that it holds token #1\n/)
+  assert.deepEqual(kept(state), [['release', 'value-of-token-1']])
+  assert.deepEqual(active(state), [1])
+
+  const again = await init(state)
+  assert.doesNotMatch(again, /now kept|repaired/)
+  assert.deepEqual(kept(state), [['release', 'value-of-token-1']])
+  assert.deepEqual(active(state), [1])
+})
+
+test('@token-environment @hidden-variable a forced refresh stores the new token in a hidden variable and revokes the old one', async () => {
+  const state = { pipeline: VALID(UPDATED_JOBS), tokens: [token(1)], variables: [hidden('release', token(1).token)] }
+  const out = await init(state, FORCE)
+  assert.match(out, /'TASK_COMMITIZEN_TOKEN' is hidden: .*could not check that it holds token #11\n/)
+  assert.doesNotMatch(out, /signs in as/)
+  assert.deepEqual(kept(state), [['release', 'value-of-token-11']])
+  assert.deepEqual(active(state), [11])
+})
+
+test('@token-environment @hidden-variable with two active tokens, nothing tells which one a hidden variable holds: one new token replaces both', async () => {
+  const state = { pipeline: VALID(UPDATED_JOBS), tokens: [token(1), token(2)], variables: [hidden('release', token(1).token)] }
+  await init(state)
+  assert.deepEqual(kept(state), [['release', 'value-of-token-12']])
+  assert.deepEqual(active(state), [12])
+
+  await init(state)
+  assert.deepEqual(active(state), [12])
 })

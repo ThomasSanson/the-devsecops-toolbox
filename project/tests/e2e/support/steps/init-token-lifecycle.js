@@ -11,7 +11,7 @@
  * Chapters 1 to 7 share one project, set up through workspaceRepo (a clone, a
  * copy of /workspace and a first `task devsecops:init`). Chapter 8 renders its
  * own project from the versioned template, so the reload has answers to read,
- * and chapter 9 goes on with it.
+ * and chapters 9 and 10 go on with it.
  */
 
 const fs = require('fs')
@@ -29,6 +29,7 @@ const {
   createProjectAccessToken,
   revokeProjectAccessToken,
   readProjectVariable,
+  createProjectVariable,
   updateProjectVariable,
   updateProjectSettings,
   listProjectMergeRequests,
@@ -61,6 +62,7 @@ let workingToken = null
 let leftoverTokenId = null
 let reloadTemplate = null
 let tokenIdsBeforeReload = null
+let hiddenToken = null
 
 function repoDirFor (name) {
   return `/tmp/${name}-repo`
@@ -78,6 +80,7 @@ Before(() => {
   workingToken = null
   leftoverTokenId = null
   tokenIdsBeforeReload = null
+  hiddenToken = null
 })
 
 After(async () => {
@@ -266,11 +269,13 @@ async function tokensFrame (frameName, [active, inactive]) {
 // CI/CD settings, Variables open, values revealed the way a maintainer checks
 // them. A real token keeps the prefix GitLab gives it ("glpat-") and loses its
 // secret part to "*****"; the masks match the exact values read by REST, and
-// the capture is refused while one of them is still on the page.
-async function variablesFrame (frameName) {
+// the capture is refused while one of them is still on the page. GitLab gives
+// no value for a hidden variable: `hidden` names it with the value it was made
+// with, which must not show either.
+async function variablesFrame (frameName, { hidden = {} } = {}) {
   const table = '[data-testid="ci-variable-table"]'
-  const secrets = []
-  for (const name of [TOKEN, RENOVATE_TOKEN]) {
+  const secrets = Object.values(hidden)
+  for (const name of [TOKEN, RENOVATE_TOKEN].filter(n => !(n in hidden))) {
     const value = await variableValue(name)
     if (value !== TAMPERED_VALUE) secrets.push(value)
   }
@@ -1014,4 +1019,56 @@ storyboardStep(When, 'the toolbox update reaches the main branch, the same comma
   await assertVariableEnvironments({ [TOKEN]: 'release', [RENOVATE_TOKEN]: 'renovate' })
   for (const name of [TOKEN, RENOVATE_TOKEN]) await assertVariableIsToken(name, before[name])
   await variablesFrame('variables-each-for-its-jobs')
+})
+
+// ===========================================================================
+// Chapter 10, same project: the release token's CI/CD variable is hidden, so
+// GitLab gives its value to the jobs and to nobody else. init must keep the
+// token it cannot check and say so, and a forced refresh must still finish.
+// ===========================================================================
+
+async function assertVariableIsHidden () {
+  const { data } = await readProjectVariable(projectName, TOKEN, await getRootHeaders())
+  if (data.hidden !== true || data.value) throw new Error(`Expected "${TOKEN}" to be hidden and GitLab to give no value for it`)
+}
+
+storyboardStep(When, "someone makes the release token's CI/CD variable again as a hidden one, open to every job", async () => {
+  const headers = await getRootHeaders()
+  hiddenToken = { id: (await automationTokenIds())[TOKEN], value: await variableValue(TOKEN) }
+  // GitLab only hides a variable when it is created.
+  const removed = await freshDelete(`${BASE_URL}/api/v4/projects/${encodedProjectPath(projectName)}/variables/${TOKEN}`, headers)
+  if (removed.status >= 400) throw new Error(`Failed to delete "${TOKEN}" (${removed.status})`)
+  const made = await createProjectVariable(projectName, {
+    key: TOKEN, value: hiddenToken.value, masked_and_hidden: true, protected: true, environment_scope: '*'
+  }, headers)
+  if (made.status >= 400) throw new Error(`Failed to make "${TOKEN}" hidden (${made.status})`)
+  await assertVariableIsHidden()
+  await variablesFrame('variables-hidden-every-job', { hidden: { [TOKEN]: hiddenToken.value } })
+})
+
+storyboardStep(When, 'the developer runs the same command, only the release jobs can read the hidden variable and its token is kept', async () => {
+  const output = runTask('task devsecops:init:configure')
+  assertPrinted(output, [
+    `CI/CD variable '${TOKEN}' is now kept for the 'release' environment`,
+    `could not check that it holds token #${hiddenToken.id}`,
+    `Token '${TOKEN}' exists and is valid`
+  ])
+  assertNoTokenPrinted(output, [hiddenToken.value])
+  await assertVariableIsHidden()
+  await assertVariableEnvironments({ [TOKEN]: 'release', [RENOVATE_TOKEN]: 'renovate' })
+  const kept = (await automationTokenIds())[TOKEN]
+  if (kept !== hiddenToken.id) throw new Error(`init replaced the release token ${hiddenToken.id} with ${kept}`)
+  await assertSignsInAs(hiddenToken.value, hiddenToken.id, 'The release token in the hidden variable')
+  await variablesFrame('variables-hidden-release-jobs', { hidden: { [TOKEN]: hiddenToken.value } })
+})
+
+storyboardStep(When, 'the developer forces a new release token, it goes into the hidden variable and the old one is revoked', async () => {
+  const output = runTask(REFRESH)
+  const { active, revoked } = await assertReleaseTokens(1, 2)
+  if (active[0].id === hiddenToken.id) throw new Error(`The refresh kept the release token ${hiddenToken.id}`)
+  if (!revoked.some(t => t.id === hiddenToken.id)) throw new Error(`The refresh left the old release token ${hiddenToken.id} active`)
+  assertPrinted(output, [`could not check that it holds token #${active[0].id}`, `Revoked the old token #${hiddenToken.id}`])
+  assertNoTokenPrinted(output, [hiddenToken.value])
+  await assertVariableIsHidden()
+  await tokensFrame('tokens-hidden-variable-refreshed', [2, 3])
 })

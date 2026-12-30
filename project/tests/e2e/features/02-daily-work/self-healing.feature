@@ -7,8 +7,8 @@ Feature: the framework repairs its own GitLab setup when something breaks it
   its own answers describe
   So that one command always leaves a working setup in place.
 
-  # ONE story in nine chapters. Chapters 1 to 7 share one project, set up by a
-  # first `task devsecops:init`. Chapters 8 and 9 have their own, generated from
+  # ONE story in ten chapters. Chapters 1 to 7 share one project, set up by a
+  # first `task devsecops:init`. Chapters 8 to 10 have their own, generated from
   # the template so the reload has answers to read. ONE Gherkin sentence = ONE
   # card = ONE pixel baseline, asserted inside the step (tolerance: 0), and every
   # card is a real GitLab page: the access tokens, the CI/CD variables, the
@@ -41,6 +41,9 @@ Feature: the framework repairs its own GitLab setup when something breaks it
   # between the two commands. Chapter 9: the same project, on the jobs of an
   # earlier toolbox. init waits for the update before it keeps each token for
   # the jobs that use it, so the release never loses its token on the way.
+  # Chapter 10: the release token's variable is hidden, so GitLab shows its
+  # value to nobody. init keeps the token, says what it could not check, and a
+  # forced refresh still finishes.
   @self-healing
   Scenario: init heals a revoked, duplicate, wrong or weakened token and an unguarded variable, and reload puts a drifted project back
     # Chapter: A revoked release token is rebuilt
@@ -169,3 +172,13 @@ Feature: the framework repairs its own GitLab setup when something breaks it
     # Note: The update is on the main branch: the three jobs name their environment. The same command now keeps TASK_COMMITIZEN_TOKEN for "release" and TASK_RENOVATE_TOKEN for "renovate", with the same tokens inside.
     # Copy: task devsecops:init:configure
     When the toolbox update reaches the main branch, the same command keeps each token for the jobs that use it
+    # Chapter: A hidden variable keeps its token, and init says what it could not check
+    # Note: The same project. Someone deleted TASK_COMMITIZEN_TOKEN and made it again with the same token, as a hidden variable. GitLab gives a hidden value to the jobs and shows it to nobody. The "Environments" column says "All (default)".
+    # Copy: http://gitlab/<lambda-user>/<project>/-/settings/ci_cd
+    When someone makes the release token's CI/CD variable again as a hidden one, open to every job
+    # Note: The "Environments" column says "release" again, and the variable is still hidden. init changed the environment only: the release token is the same one. The command prints that it could not check which token the variable holds.
+    # Copy: task devsecops:init:configure
+    When the developer runs the same command, only the release jobs can read the hidden variable and its token is kept
+    # Note: The active release token is a new one, and the old one joined "Inactive project access tokens", which now counts 3. The command ends without an error and prints that it could not check the new value either.
+    # Copy: task glab:commitizen-token TASK_GLAB_COMMITIZEN_TOKEN_FORCE=true
+    When the developer forces a new release token, it goes into the hidden variable and the old one is revoked
