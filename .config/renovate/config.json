@@ -16,7 +16,7 @@
   "semanticCommitType": "fix",
   "semanticCommitScope": "deps",
   "commitBody": "Storyboard-exempt: dependency bump, proven by the whole suite re-running against the new versions rather than by a new card.",
-  "dependencyDashboard": true,
+  "dependencyDashboard": { "enabled": true },
   "packageRules": [
     {
       "description": "Version managed by commitizen, not Renovate",
@@ -53,21 +53,21 @@
   "customManagers": [
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/renovate/version$"],
+      "managerFilePatterns": ["/\\.config/renovate/version$/"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "renovate",
       "datasourceTemplate": "npm"
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/node/version$"],
+      "managerFilePatterns": ["/\\.config/node/version$/"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "node",
       "datasourceTemplate": "node-version"
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/glab/version$"],
+      "managerFilePatterns": ["/\\.config/glab/version$/"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "gitlab-org/cli",
       "datasourceTemplate": "gitlab-releases",
@@ -76,7 +76,7 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/jq/version$"],
+      "managerFilePatterns": ["/\\.config/jq/version$/"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "jqlang/jq",
       "datasourceTemplate": "github-releases",
@@ -84,7 +84,7 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/task/version$"],
+      "managerFilePatterns": ["/\\.config/task/version$/"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "go-task/task",
       "datasourceTemplate": "github-releases",
@@ -92,7 +92,7 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/gum/version$"],
+      "managerFilePatterns": ["/\\.config/gum/version$/"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "charmbracelet/gum",
       "datasourceTemplate": "github-releases",
@@ -100,7 +100,7 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/glow/version$"],
+      "managerFilePatterns": ["/\\.config/glow/version$/"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "charmbracelet/glow",
       "datasourceTemplate": "github-releases",
@@ -108,7 +108,7 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/betterleaks/version$"],
+      "managerFilePatterns": ["/\\.config/betterleaks/version$/"],
       "matchStrings": ["(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "betterleaks/betterleaks",
       "datasourceTemplate": "github-releases",
@@ -116,7 +116,7 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/publication/gitlab-ci\\.yml$"],
+      "managerFilePatterns": ["/\\.config/publication/gitlab-ci\\.yml$/"],
       "matchStrings": ["ghcr\\.io/betterleaks/betterleaks:v(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "betterleaks/betterleaks",
       "datasourceTemplate": "github-releases",
@@ -124,16 +124,16 @@
     },
     {
       "customType": "regex",
-      "fileMatch": ["\\.config/devsecops/install\\.sh$"],
+      "managerFilePatterns": ["/\\.config/devsecops/install\\.sh$/"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\s+\\w+_VERSION=\"(?:copier==)?(?<currentValue>[0-9][0-9.]*)\""
       ]
     },
     {
       "customType": "regex",
-      "fileMatch": [
-        "^\\.config/megalinter/package\\.json$",
-        "^\\.config/gitlab/ci/devsecops/code\\.yml(?:\\.jinja)?$"
+      "managerFilePatterns": [
+        "/^\\.config/megalinter/package\\.json$/",
+        "/^\\.config/gitlab/ci/devsecops/code\\.yml(?:\\.jinja)?$/"
       ],
       "matchStrings": [
         "\"mega-linter-runner\": \"(?<currentValue>[0-9][^\"]*)\"",
