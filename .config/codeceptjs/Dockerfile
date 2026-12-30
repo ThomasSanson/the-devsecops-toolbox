@@ -48,7 +48,7 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
     sh /tmp/apt-update.sh && \
     apt-get install -y -qq --no-install-recommends \
       docker-ce-cli docker-compose-plugin \
-      ca-certificates curl git golang-go jq pipx python3 unzip wget xz-utils && \
+      ca-certificates curl git golang-go jq libatomic1 pipx python3 unzip wget xz-utils && \
     rm -rf /var/lib/apt/lists/* /tmp/apt-update.sh
 # The extra packages are the union of everything the .config/*/install.sh
 # scripts may apt-install: dev:setup-environment runs INSIDE this runner for
@@ -58,10 +58,12 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
 
 # Run the tests on the Node that generated projects get (.config/node/version),
 # not on the one the base image bakes in: Microsoft rebuilt v1.64.1 with Node 26
-# under the same tag, Node 26 drops corepack and Renovate refuses to run on it.
+# under the same tag while the projects were still on Node 24.
 # Renovate bumps that file, so the tests move to a new Node with the projects.
 # The tarball is checked against the release's SHASUMS256.txt before use;
 # /usr/local/bin comes before the image's /usr/bin on PATH.
+# Node 26 no longer ships corepack, which gives the pnpm story its pnpm.
+ARG COREPACK_VERSION=0.37.0
 COPY .config/node/version /tmp/node-version
 RUN NODE_VERSION="$(tr -d '[:space:]' < /tmp/node-version)" && \
     case "$(dpkg --print-architecture)" in \
@@ -80,6 +82,7 @@ RUN NODE_VERSION="$(tr -d '[:space:]' < /tmp/node-version)" && \
     tar -xJf "/tmp/${NODE_TARBALL}" -C /usr/local --strip-components=1 --no-same-owner && \
     rm -f "/tmp/${NODE_TARBALL}" /tmp/node-version && \
     test "$(node --version)" = "v${NODE_VERSION}" && \
+    npm install --global --no-audit --no-fund "corepack@${COREPACK_VERSION}" && \
     corepack --version
 
 # Copy dependency files first (cache optimization)

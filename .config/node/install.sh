@@ -74,22 +74,35 @@ retry_cmd() {
   return 1
 }
 
-# nvm install fetches node-*.tar.xz; xz-utils must be present.
-if ! command -v xz >/dev/null 2>&1; then
-  log "xz not found; installing xz-utils..."
+# install_apt_package <package> <what goes wrong without it>
+install_apt_package() {
   if command -v apt-get >/dev/null 2>&1; then
     if [ "$(id -u)" -eq 0 ]; then
       DEBIAN_FRONTEND=noninteractive apt-get update -qq
-      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xz-utils
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$1"
     elif command -v sudo >/dev/null 2>&1; then
       sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
-      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xz-utils
+      sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$1"
     else
-      log "Warning: xz missing and cannot be auto-installed (no sudo/apt-get). nvm install may fail."
+      log "Warning: $1 missing and cannot be auto-installed (no sudo/apt-get). $2"
     fi
   else
-    log "Warning: xz missing and apt-get unavailable. nvm install may fail."
+    log "Warning: $1 missing and apt-get unavailable. $2"
   fi
+}
+
+# nvm install fetches node-*.tar.xz; xz-utils must be present.
+if ! command -v xz >/dev/null 2>&1; then
+  log "xz not found; installing xz-utils..."
+  install_apt_package xz-utils "nvm install may fail."
+fi
+
+# Node 26 for Linux loads libatomic.so.1, which a bare Ubuntu does not have.
+# ldconfig is in /sbin, which a user's PATH may leave out.
+if [ "$(uname -s)" = Linux ] &&
+  ! PATH="$PATH:/usr/sbin:/sbin" ldconfig -p 2>/dev/null | grep -q 'libatomic\.so\.1'; then
+  log "libatomic not found; installing libatomic1..."
+  install_apt_package libatomic1 "node may not start."
 fi
 
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
