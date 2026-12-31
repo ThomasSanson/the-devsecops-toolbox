@@ -2,6 +2,15 @@
 
 # Changelog
 
+## 27.0.7 (2026-12-31)
+
+### Fix
+
+- **node**: keep two installers apart when flock is missing
+- **renovate**: write the configuration the way Renovate 45 expects
+- **deps**: update node.js to v24.24.0
+- **deps**: update dependency renovate to v45
+
 ## 27.0.6 (2026-12-31)
 
 ### Fix
