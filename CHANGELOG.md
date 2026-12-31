@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 27.0.6 (2026-12-31)
+
+### Fix
+
+- **glab**: keep the token of a hidden CI/CD variable and say what could not be checked
+
 ## 27.0.5 (2026-12-31)
 
 ### Fix
