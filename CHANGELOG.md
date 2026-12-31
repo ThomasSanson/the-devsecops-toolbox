@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 27.0.5 (2026-12-31)
+
+### Fix
+
+- **deps**: update glob, js-yaml and ws for their new advisories
+- **tdd**: refuse a missing step definition as RED evidence
+
 ## 27.0.4 (2026-12-30)
 
 ### Fix
