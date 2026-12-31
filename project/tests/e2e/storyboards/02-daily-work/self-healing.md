@@ -5,11 +5,11 @@
 <a name="storyboard-result"></a>
 
 > [!tip] PASSED
-> 32 steps · 32 frames
+> 35 steps · 35 frames
 
 **On this page**
 
-[Result](#storyboard-result) · [A revoked release token is rebuilt](#storyboard-chapter-1) · [A duplicate token and a tampered variable are repaired](#storyboard-chapter-2) · [A variable that signs in as another token is fixed](#storyboard-chapter-3) · [A release token that cannot push is rebuilt](#storyboard-chapter-4) · [A variable that lost its guards gets them back, with the same token](#storyboard-chapter-5) · [A refresh that fails keeps the release token that works](#storyboard-chapter-6) · [A refresh cut short is finished by the next init](#storyboard-chapter-7) · [A project that drifted is put back in one command](#storyboard-chapter-8) · [A project from an earlier toolbox keeps its tokens until its jobs are ready](#storyboard-chapter-9) · [Replay and source](#storyboard-replay)
+[Result](#storyboard-result) · [A revoked release token is rebuilt](#storyboard-chapter-1) · [A duplicate token and a tampered variable are repaired](#storyboard-chapter-2) · [A variable that signs in as another token is fixed](#storyboard-chapter-3) · [A release token that cannot push is rebuilt](#storyboard-chapter-4) · [A variable that lost its guards gets them back, with the same token](#storyboard-chapter-5) · [A refresh that fails keeps the release token that works](#storyboard-chapter-6) · [A refresh cut short is finished by the next init](#storyboard-chapter-7) · [A project that drifted is put back in one command](#storyboard-chapter-8) · [A project from an earlier toolbox keeps its tokens until its jobs are ready](#storyboard-chapter-9) · [A hidden variable keeps its token, and init says what it could not check](#storyboard-chapter-10) · [Replay and source](#storyboard-replay)
 
 <a name="storyboard-chapter-1"></a>
 
@@ -650,6 +650,76 @@ The developer runs init before merging the toolbox update. It names the jobs tha
 The update is on the main branch: the three jobs name their environment. The same command now keeps TASK\_COMMITIZEN\_TOKEN for "release" and TASK\_RENOVATE\_TOKEN for "renovate", with the same tokens inside.
 
 `task devsecops:init:configure`
+
+</td>
+</tr>
+</table>
+
+<a name="storyboard-chapter-10"></a>
+
+## A hidden variable keeps its token, and init says what it could not check
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**33. When someone makes the release token's CI/CD variable again as a hidden one, open to every job**
+
+</th>
+<th width="50%">
+
+**34. When the developer runs the same command, only the release jobs can read the hidden variable and its token is kept**
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![When someone makes the release token's CI/CD variable again as a hidden one, open to every job](../../screenshots/base/02-daily-work/self-healing/variables-hidden-every-job.webp)](../../screenshots/base/02-daily-work/self-healing/variables-hidden-every-job.webp)
+
+The same project. Someone deleted TASK\_COMMITIZEN\_TOKEN and made it again with the same token, as a hidden variable. GitLab gives a hidden value to the jobs and shows it to nobody. The "Environments" column says "All (default)".
+
+`http://gitlab/<lambda-user>/<project>/-/settings/ci_cd`
+
+</td>
+<td width="50%" valign="top">
+
+[![When the developer runs the same command, only the release jobs can read the hidden variable and its token is kept](../../screenshots/base/02-daily-work/self-healing/variables-hidden-release-jobs.webp)](../../screenshots/base/02-daily-work/self-healing/variables-hidden-release-jobs.webp)
+
+The "Environments" column says "release" again, and the variable is still hidden. init changed the environment only: the release token is the same one. The command prints that it could not check which token the variable holds.
+
+`task devsecops:init:configure`
+
+</td>
+</tr>
+</table>
+
+<table width="100%">
+<tr>
+<th width="50%">
+
+**35. When the developer forces a new release token, it goes into the hidden variable and the old one is revoked**
+
+</th>
+<th width="50%">
+
+
+
+</th>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+[![When the developer forces a new release token, it goes into the hidden variable and the old one is revoked](../../screenshots/base/02-daily-work/self-healing/tokens-hidden-variable-refreshed.webp)](../../screenshots/base/02-daily-work/self-healing/tokens-hidden-variable-refreshed.webp)
+
+The active release token is a new one, and the old one joined "Inactive project access tokens", which now counts 3. The command ends without an error and prints that it could not check the new value either.
+
+`task glab:commitizen-token TASK_GLAB_COMMITIZEN_TOKEN_FORCE=true`
+
+</td>
+<td width="50%" valign="top">
+
+
 
 </td>
 </tr>
