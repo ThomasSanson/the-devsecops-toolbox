@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 27.0.8 (2027-01-01)
+
+### Fix
+
+- **deps**: update dependency lizard to v1.26.3
+
 ## 27.0.7 (2026-12-31)
 
 ### Fix
