@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 27.0.9 (2027-01-02)
+
+### Fix
+
+- **node**: install the libatomic library that Node 26 needs on Linux
+- **deps**: update node.js to v26
+
 ## 27.0.8 (2027-01-01)
 
 ### Fix
