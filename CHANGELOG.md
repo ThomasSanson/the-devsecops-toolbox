@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 27.0.10 (2027-01-02)
+
+### Fix
+
+- **deps**: replace gcr.io/kaniko-project/executor docker tag with ghcr.io/osscontainertools/kaniko latest
+
 ## 27.0.9 (2027-01-02)
 
 ### Fix
