@@ -6,7 +6,7 @@
 # as it needs elevated privileges for container operations.
 # Rationale: HEALTHCHECK is not applicable for this image as it serves
 # as a build-only container that does not run as a long-lived service.
-FROM gcr.io/kaniko-project/executor:latest
+FROM ghcr.io/osscontainertools/kaniko:latest
 
 WORKDIR /workspace
 
